@@ -1,0 +1,26 @@
+{
+  "name": "ausrichten",
+  "version": "1.0.0",
+  "description": "Ausricht-App für Vertikaldrehmaschinen: Rundlauf & Planlauf Best Fit",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jaemro1/Ausrichten.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Jaemro1/Ausrichten/issues"
+  },
+  "homepage": "https://github.com/Jaemro1/Ausrichten#readme",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  },
+  "type": "module"
+}
