@@ -332,6 +332,13 @@ input.num::placeholder, .txt::placeholder { color: #5d6977; font-weight: 400; fo
 .toast { position: fixed; left: 50%; bottom: 30px; transform: translate(-50%, 30px); background: var(--card2); border: 1px solid var(--line); color: var(--text); padding: 12px 20px; border-radius: 12px; box-shadow: var(--shadow); opacity: 0; transition: all .25s; z-index: 60; font-weight: 600; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* Dialog */
+.dlg-back { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.dlg { width: min(440px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; }
+.dlg-msg { font-weight: 700; font-size: 1.1rem; }
+.dlg-btns { justify-content: flex-end; }
+.btn-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+
 /* Protokolle & Einstellungen */
 .proto-list { display: flex; flex-direction: column; gap: 10px; }
 .proto { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 16px; }

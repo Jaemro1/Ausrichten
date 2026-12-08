@@ -103,3 +103,24 @@ export function icon(name) {
   el.appendChild(p);
   return el;
 }
+
+/** Eigener Dialog statt confirm()/prompt() – funktioniert auch in Kiosk-Browsern und eingebettet. */
+export function ask(message, { input = null, ok = 'OK', cancel = 'Abbrechen', danger = false } = {}) {
+  return new Promise((resolve) => {
+    const field = input !== null ? h('input', { type: 'text', class: 'txt', value: input }) : null;
+    const close = (v) => { back.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') close(null); if (e.key === 'Enter') close(field ? field.value : true); };
+    const back = h('div', { class: 'dlg-back', onclick: (e) => { if (e.target === back) close(null); } },
+      h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true' },
+        h('div', { class: 'dlg-msg' }, message),
+        field,
+        h('div', { class: 'row gap dlg-btns' },
+          h('button', { type: 'button', class: 'btn', onclick: () => close(null) }, cancel),
+          h('button', { type: 'button', class: 'btn ' + (danger ? 'btn-danger' : 'btn-accent'), onclick: () => close(field ? field.value : true) }, ok),
+        ),
+      ));
+    document.body.appendChild(back);
+    document.addEventListener('keydown', onKey);
+    setTimeout(() => (field ? (field.focus(), field.select()) : back.querySelector('.btn-accent, .btn-danger').focus()), 30);
+  });
+}

@@ -1,5 +1,5 @@
 // Planlauf-Rechner: 1 bis 10 Messkreise, Best-Fit-Ebene, Korrektur über Auflagepunkte.
-import { h, clear, segmented, icon, debounce, toast } from '../ui/dom.js';
+import { h, clear, segmented, icon, debounce, toast, ask } from '../ui/dom.js';
 import { numField, Keypad } from '../ui/numfield.js';
 import { dialInput } from '../ui/dialinput.js';
 import { vizPanel } from '../ui/vizpanel.js';
@@ -274,9 +274,9 @@ export function faceCalcView(root, params) {
 
   const actions = [
     actionBtn('demo', 'Beispiel', () => { exampleFill(st); changed(true); toast('Beispielwerte geladen'); }),
-    actionBtn('reset', 'Neu', () => { if (confirm('Alle Eingaben löschen?')) { st = newFaceState(n); clearDraft('face'); restored = false; changed(true); } }),
-    actionBtn('save', 'Speichern', () => {
-      const name = prompt('Name für das Protokoll:', st.meta.bauteil || st.meta.auftrag || `Planlauf ${new Date().toLocaleDateString('de-DE')}`);
+    actionBtn('reset', 'Neu', async () => { if (await ask('Alle Eingaben löschen und neu beginnen?', { ok: 'Löschen', danger: true })) { st = newFaceState(n); clearDraft('face'); restored = false; changed(true); } }),
+    actionBtn('save', 'Speichern', async () => {
+      const name = await ask('Name für das Protokoll:', { input: st.meta.bauteil || st.meta.auftrag || `Planlauf ${new Date().toLocaleDateString('de-DE')}`, ok: 'Speichern' });
       if (name === null) return;
       const e = saveProtocol(st, name);
       st.protocolId = e.id;

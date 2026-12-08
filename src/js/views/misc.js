@@ -1,5 +1,5 @@
 // Protokolle, Einstellungen, Hilfe
-import { h, clear, segmented, toast, icon } from '../ui/dom.js';
+import { h, clear, segmented, toast, icon, ask } from '../ui/dom.js';
 import { listProtocols, deleteProtocol, importProtocols, getSettings, setSettings } from '../core/store.js';
 import { UNITS } from '../core/format.js';
 import { SUPPORT_TEMPLATES } from '../core/supports.js';
@@ -23,7 +23,7 @@ export function protocolsView(root) {
           h('div', { class: 'muted small' }, `${kind} · ${cnt} · ${new Date(p.savedAt).toLocaleString('de-DE')}`),
           p.state.meta?.auftrag ? h('div', { class: 'muted small' }, `Auftrag ${p.state.meta.auftrag}`) : null,
         ),
-        h('button', { type: 'button', class: 'btn btn-icon', title: 'Löschen', onclick: () => { if (confirm(`„${p.name}“ löschen?`)) { deleteProtocol(p.id); render(); } } }, icon('trash')),
+        h('button', { type: 'button', class: 'btn btn-icon', title: 'Löschen', onclick: async () => { if (await ask(`„${p.name}“ löschen?`, { ok: 'Löschen', danger: true })) { deleteProtocol(p.id); render(); } } }, icon('trash')),
       ));
     }
   };

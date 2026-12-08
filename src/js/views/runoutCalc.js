@@ -1,5 +1,5 @@
 // Rundlauf-Rechner: 1 bis 15 Messebenen, Best Fit über Schieben/Kippen.
-import { h, clear, segmented, icon, debounce, toast } from '../ui/dom.js';
+import { h, clear, segmented, icon, debounce, toast, ask } from '../ui/dom.js';
 import { numField, Keypad } from '../ui/numfield.js';
 import { dialInput } from '../ui/dialinput.js';
 import { vizPanel } from '../ui/vizpanel.js';
@@ -47,7 +47,7 @@ function exampleFill(st) {
       return Math.round(v * 500) / 500; // auf 0,002 gerundet wie abgelesen
     });
   });
-  if (!st.meta.bauteil) st.meta.bauteil = 'Beispiel Rohr';
+  if (!st.meta.bauteil) st.meta.bauteil = st.planes.length > 2 ? 'Beispiel Rohr' : 'Beispiel Welle';
 }
 
 export function runoutCalcView(root, params) {
@@ -307,9 +307,9 @@ export function runoutCalcView(root, params) {
   // ---------- Aktionen
   const actions = [
     actionBtn('demo', 'Beispiel', () => { exampleFill(st); changed(true); toast('Beispielwerte geladen'); }),
-    actionBtn('reset', 'Neu', () => { if (confirm('Alle Eingaben löschen?')) { st = newRunoutState(n); clearDraft('runout'); restored = false; changed(true); } }),
-    actionBtn('save', 'Speichern', () => {
-      const name = prompt('Name für das Protokoll:', st.meta.bauteil || st.meta.auftrag || `Rundlauf ${new Date().toLocaleDateString('de-DE')}`);
+    actionBtn('reset', 'Neu', async () => { if (await ask('Alle Eingaben löschen und neu beginnen?', { ok: 'Löschen', danger: true })) { st = newRunoutState(n); clearDraft('runout'); restored = false; changed(true); } }),
+    actionBtn('save', 'Speichern', async () => {
+      const name = await ask('Name für das Protokoll:', { input: st.meta.bauteil || st.meta.auftrag || `Rundlauf ${new Date().toLocaleDateString('de-DE')}`, ok: 'Speichern' });
       if (name === null) return;
       const e = saveProtocol(st, name);
       st.protocolId = e.id;
