@@ -15,6 +15,21 @@ export function niceStep(x) {
 const pathOf = (pts, close = false) =>
   pts.length ? 'M' + pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join('L') + (close ? 'Z' : '') : '';
 
+/** Klick-/Tippfläche für einen Messpunkt (aktiv = Punkt, ausgeblendet = graues X) */
+function pointMark(x, y, off, onToggle, phi, r = 4) {
+  const g = s('g', { class: 'pt' + (off ? ' pt-off' : '') + (onToggle ? ' pt-click' : '') });
+  if (onToggle) {
+    g.appendChild(s('circle', { cx: x, cy: y, r: 13, class: 'pt-hit' }));
+    g.addEventListener('click', (e) => { e.stopPropagation(); onToggle(phi); });
+    g.appendChild(s('title', {}, off ? 'Antippen: wieder berücksichtigen' : 'Antippen: Messpunkt ausblenden'));
+  }
+  if (off) {
+    const d = r + 1;
+    g.appendChild(s('path', { d: `M${x - d},${y - d}L${x + d},${y + d}M${x + d},${y - d}L${x - d},${y + d}`, class: 'off-x' }));
+  } else g.appendChild(s('circle', { cx: x, cy: y, r, class: 'meas-dot' }));
+  return g;
+}
+
 function arrow(x1, y1, x2, y2, cls) {
   const a = Math.atan2(y2 - y1, x2 - x1), L = 9;
   return s('g', { class: cls },
@@ -25,7 +40,7 @@ function arrow(x1, y1, x2, y2, cls) {
 
 /**
  * Polardiagramm
- * o: { points:[{phi,v}], fitted(phi)?, after:[{phi,v}]?, high, low?, jaws? (Ergebnis computeJaws), title, kind:'runout'|'face' }
+ * o: { points:[{phi,v}], fitted(phi)?, after:[{phi,v}]?, high, low?, jaws? (Ergebnis computeJaws), excluded?, onToggle?(phi), title, kind:'runout'|'face' }
  */
 export function polarChart(o) {
   const W = 400, C = W / 2, R0 = 96;
@@ -69,7 +84,12 @@ export function polarChart(o) {
   svg.appendChild(s('path', { d: pathOf(sorted.map((p) => P(p.phi, R0 + k * (p.v - c0))), sorted.length > 2), class: 'meas' }));
   for (const p of sorted) {
     const q = P(p.phi, R0 + k * (p.v - c0));
-    svg.appendChild(s('circle', { cx: q.x, cy: q.y, r: 4, class: 'meas-dot' }));
+    svg.appendChild(pointMark(q.x, q.y, false, o.onToggle, p.phi));
+  }
+  for (const p of o.excluded || []) {
+    const r = Math.min(outer, Math.max(16, R0 + k * (p.v - c0)));
+    const q = P(p.phi, r);
+    svg.appendChild(pointMark(q.x, q.y, true, o.onToggle, p.phi));
   }
   if (Number.isFinite(o.high)) {
     const a = P(o.high, 10), b = P(o.high, outer);
@@ -129,7 +149,11 @@ export function unrolledChart(o) {
   }
   const sorted = [...o.points].sort((a, b) => a.phi - b.phi);
   svg.appendChild(s('path', { d: pathOf(sorted.map((p) => ({ x: X(p.phi), y: Y(p.v) }))), class: 'meas thin' }));
-  for (const p of sorted) svg.appendChild(s('circle', { cx: X(p.phi), cy: Y(p.v), r: 3.6, class: 'meas-dot' }));
+  for (const p of sorted) svg.appendChild(pointMark(X(p.phi), Y(p.v), false, o.onToggle, p.phi, 3.6));
+  for (const p of o.excluded || []) {
+    const y = Math.min(H - B, Math.max(T, Y(p.v)));
+    svg.appendChild(pointMark(X(p.phi), y, true, o.onToggle, p.phi, 3.6));
+  }
   if (o.after) {
     const sa = [...o.after].sort((a, b) => a.phi - b.phi);
     svg.appendChild(s('path', { d: pathOf(sa.map((p) => ({ x: X(p.phi), y: Y(p.v) }))), class: 'after' }));

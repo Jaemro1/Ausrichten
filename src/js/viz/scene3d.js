@@ -123,6 +123,14 @@ export function createScene3D(container) {
     return m;
   }
 
+  /** ausgeblendeter Messpunkt: grauer Drahtgitter-Oktaeder (nicht berechnet) */
+  function offMark(pos, r) {
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(r * 1.8), new THREE.MeshBasicMaterial({ color: 0x8d9aab, transparent: true, opacity: 0.85, wireframe: true }));
+    m.position.copy(pos);
+    content.add(m);
+    return m;
+  }
+
   function sphere(pos, color, r) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.4 }));
     m.position.copy(pos);
@@ -336,6 +344,10 @@ export function createScene3D(container) {
         const x = c.x + rr * Math.cos(q.phi * DEG), y = c.y + rr * Math.sin(q.phi * DEG);
         sphere(W(x, y, p.z + hb + lift(x, y)), 0xffffff, ringR * 1.5);
       }
+      for (const q of p.excluded || []) {
+        const x = c.x + R * Math.cos(q.phi * DEG), y = c.y + R * Math.sin(q.phi * DEG);
+        offMark(W(x, y, p.z + hb + lift(x, y)), ringR * 1.6);
+      }
       const ecc = lam > 0.99 ? p.eccAfter : Math.hypot(p.d.x, p.d.y) * (1 - lam) + p.eccAfter * lam;
       const tir = lam > 0.99 ? p.tirAfter : p.tirMeasured;
       const lp = W(c.x + (R + F * 0.0) * 1.08, c.y, p.z + hb);
@@ -412,6 +424,10 @@ export function createScene3D(container) {
         const x = c.x + r.R * Math.cos(q.phi * DEG), y = c.y + r.R * Math.sin(q.phi * DEG);
         const h0 = r.fit ? r.sigma * (q.v - r.fit.c) : 0;
         sphere(W(x, y, zf + hb + lift(x, y) + F * h0), 0xffffff, ringR * 1.6);
+      }
+      for (const q of r.excluded || []) {
+        const x = c.x + r.R * Math.cos(q.phi * DEG), y = c.y + r.R * Math.sin(q.phi * DEG);
+        offMark(W(x, y, zf + hb + lift(x, y)), ringR * 1.7);
       }
       const la = (200 + ri * 40) * DEG;
       const lx = c.x + r.R * Math.cos(la), ly = c.y + r.R * Math.sin(la);
@@ -512,6 +528,10 @@ export function createScene3D(container) {
       for (const p of r.points) {
         const x = r.R * Math.cos(p.phi * DEG), y = r.R * Math.sin(p.phi * DEG);
         sphere(W(x, y, bottom(x, y) + zFace + F * formAt(p.phi)), 0xffffff, ringR * 1.6);
+      }
+      for (const p of r.excluded || []) {
+        const x = r.R * Math.cos(p.phi * DEG), y = r.R * Math.sin(p.phi * DEG);
+        offMark(W(x, y, bottom(x, y) + zFace), ringR * 1.7);
       }
       const la = (200 + r.idx * 40) * DEG, lx = r.R * Math.cos(la), ly = r.R * Math.sin(la);
       label(`${r.name}  Ø${Math.round(r.R * 2)}  PL ${mm(lam > 0.99 ? r.tirAfter : r.tirBefore)}`, W(lx, ly, bottom(lx, ly) + zFace), lam > 0.99 ? 'l3d-after' : 'l3d-meas');

@@ -95,6 +95,7 @@ export function helpView(root) {
       'Messuhr fest an der Maschine, Tisch drehen. Für jede Winkelmarkierung am Bauteil (0°, 45°, 90° …) den Wert eintragen, wenn diese Markierung an der Messuhr steht.',
       'Vorzeichen: Taster wird eingedrückt = Plus. Der Nullpunkt der Messuhr ist egal – es zählen nur die Unterschiede.',
       'Felder dürfen leer bleiben (z. B. wenn eine Stelle nicht zugänglich ist). Für eine Auswertung reichen 3 Werte an verschiedenen Winkeln, besser sind 8 oder 12.',
+      'Messpunkt ausblenden (z. B. Bohrung, Nut oder Kante getroffen): Winkel über dem Eingabefeld antippen – oder den Punkt im Polardiagramm bzw. in der Abwicklung. Der Punkt wird grau durchgestrichen, bleibt gespeichert, zählt aber nicht mehr zur Rechnung; alles wird sofort neu berechnet. Nochmal antippen = wieder berücksichtigen. Je Ebene/Messkreis bleiben immer mindestens 3 Punkte aktiv.',
     ),
     sec('Rundlauf',
       'Außen = Messuhr am Außendurchmesser (Welle), Innen = in der Bohrung. Die App dreht das Vorzeichen bei Innenmessung automatisch.',

@@ -78,6 +78,7 @@ export function combinedCalcView(root, params) {
   const supBox = h('div');
   const tableBox = h('div', { class: 'table-wrap' });
   const cards = new Map();
+  const tog = (x) => (phi) => { const src = x.kind === 'runout' ? st.planes[x.it.idx] : st.rings[x.it.idx]; const c = src && cards.get(src.id); if (c) c.toggle(phi); };
   const title = 'Rund- & Planlauf kombiniert';
 
   // ---------- Grafik
@@ -120,7 +121,7 @@ export function combinedCalcView(root, params) {
           const p = x.it;
           const isRun = x.kind === 'runout';
           c.append(chips(() => viz.refresh()), h('div', { class: 'polar-wrap' },
-            polarChart({ points: p.points, fitted: p.fit.fitted, c: p.fit.c, after: p.after, cAfter: p.fit.c, high: p.fit.highDeg,
+            polarChart({ points: p.points, excluded: p.excluded, onToggle: tog(x), fitted: p.fit.fitted, c: p.fit.c, after: p.after, cAfter: p.fit.c, high: p.fit.highDeg,
               jaws: isRun && res.strategy !== 'tilt' ? res.jaws : null }),
             h('div', { class: 'polar-info' },
               h('h4', {}, isRun ? `${p.name} · Rundlauf · z = ${fmtNum(p.z, 0)} mm` : `${p.name} · Planlauf · Ø ${fmtNum(p.R * 2, 0)} mm`),
@@ -136,7 +137,7 @@ export function combinedCalcView(root, params) {
         id: 'unrolled', label: 'Abwicklung', render: (c) => {
           const x = curItem();
           if (!x) return empty(c);
-          c.append(chips(() => viz.refresh()), unrolledChart({ points: x.it.points, fitted: x.it.fit.fitted, after: x.it.after, high: x.it.fit.highDeg }), legend());
+          c.append(chips(() => viz.refresh()), unrolledChart({ points: x.it.points, excluded: x.it.excluded, onToggle: tog(x), fitted: x.it.fit.fitted, after: x.it.after, high: x.it.fit.highDeg }), legend());
         },
       },
       {

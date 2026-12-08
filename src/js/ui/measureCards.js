@@ -4,6 +4,7 @@ import { numField } from './numfield.js';
 import { dialInput } from './dialinput.js';
 import { evenAngles } from '../core/math.js';
 import { fmtNum, parseNum, mm, deg } from '../core/format.js';
+import { isOff, toggleOff, remapOff } from '../core/points.js';
 
 export const POINT_CHOICES = [3, 4, 6, 8, 12, 16, 24];
 let uid = 1;
@@ -23,12 +24,27 @@ export function newRing(i, count, dia, name) {
 export function measureCard(item, o) {
   const isFace = o.kind === 'face';
   const center = h('div', { class: 'dc' }, h('div', { class: 'dc-name' }, item.name), h('div', { class: 'dc-val' }, '–'), h('div', { class: 'dc-sub' }, ''));
-  const dial = dialInput({ angles: item.angles, values: item.values, label: item.name, center, onChange: (k, v) => { item.values[k] = v; o.changed(); } });
+  let dial;
+  const toggle = (phi) => {
+    const r = toggleOff(item, phi);
+    if (!r.ok) { toast(r.reason); return false; }
+    const k = item.angles.findIndex((a) => Math.abs(a - phi) < 1e-6);
+    if (k >= 0) dial.setOff(k, r.off);
+    toast(r.off ? `${deg(phi)} ausgeblendet – wird nicht berechnet` : `${deg(phi)} wieder berücksichtigt`, 1600);
+    o.changed();
+    return true;
+  };
+  dial = dialInput({
+    angles: item.angles, values: item.values, label: item.name, center,
+    isOff: (phi) => isOff(item, phi),
+    onToggle: (k) => toggle(item.angles[k]),
+    onChange: (k, v) => { item.values[k] = v; o.changed(); },
+  });
   const minAngles = isFace ? 2 : 3;
 
   const setCount = (c) => {
     const old = new Map(item.angles.map((a, k) => [a, item.values[k]]));
-    item.custom = false; item.count = c; item.angles = evenAngles(c); item.values = item.angles.map((a) => old.get(a) ?? null);
+    item.custom = false; item.count = c; item.angles = evenAngles(c); item.values = item.angles.map((a) => old.get(a) ?? null); remapOff(item, item.angles);
     o.changed(true);
   };
   const countChips = h('div', { class: 'chips chips-sm' },
@@ -42,7 +58,7 @@ export function measureCard(item, o) {
         const uniq = [...new Set(arr)].sort((a, b) => a - b).slice(0, 36);
         if (uniq.length >= minAngles) {
           const old = new Map(item.angles.map((a, k) => [a, item.values[k]]));
-          item.angles = uniq; item.values = uniq.map((a) => old.get(a) ?? null); item.count = uniq.length;
+          item.angles = uniq; item.values = uniq.map((a) => old.get(a) ?? null); item.count = uniq.length; remapOff(item, uniq);
           o.changed(true);
         } else toast(`Mindestens ${minAngles} verschiedene Winkel angeben`);
       } })) : null;
@@ -76,17 +92,20 @@ export function measureCard(item, o) {
         h('input', { type: 'text', class: 'txt title-input', value: item.name, oninput: (e) => { item.name = e.target.value; center.querySelector('.dc-name').textContent = item.name; o.changed(); } }),
       ),
       h('div', { class: 'row gap' },
-        h('button', { type: 'button', class: 'btn btn-sm', title: 'Werte löschen', onclick: () => { item.values = item.values.map(() => null); dial.refresh(item.values); o.changed(); } }, icon('reset'), 'Leeren'),
+        h('button', { type: 'button', class: 'btn btn-sm', title: 'Werte löschen', onclick: () => { item.values = item.values.map(() => null); item.off = []; o.changed(true); } }, icon('reset'), 'Leeren'),
         o.onRemove ? h('button', { type: 'button', class: 'btn btn-sm btn-icon', title: 'Entfernen', onclick: o.onRemove }, icon('trash')) : null,
       ),
     ),
     params,
     h('div', { class: 'field' }, h('span', {}, 'Messpunkte'), countChips),
     customRow,
+    h('div', { class: 'dial-hint' }, 'Winkel antippen = Messpunkt ausblenden (z. B. Bohrung getroffen). Nochmal antippen = wieder berücksichtigen.'),
     dial.el,
   );
-  return { el, center, dial };
+  return { el, center, dial, toggle };
 }
+
+const offTxt = (r) => (r.excluded && r.excluded.length ? ` · ${r.excluded.length} ausgeblendet` : '');
 
 /** Kreismitte und Hoch/Tief-Markierung nach einer Auswertung aktualisieren */
 export function updateCard(card, item, r, kind) {
@@ -94,17 +113,17 @@ export function updateCard(card, item, r, kind) {
   const c = card.center;
   const vals = item.values;
   let kh = -1, kl = -1;
-  vals.forEach((v, k) => { if (v === null || v === undefined) return; if (kh < 0 || v > vals[kh]) kh = k; if (kl < 0 || v < vals[kl]) kl = k; });
+  vals.forEach((v, k) => { if (v === null || v === undefined || isOff(item, item.angles[k])) return; if (kh < 0 || v > vals[kh]) kh = k; if (kl < 0 || v < vals[kl]) kl = k; });
   const n = r.points.length;
   if (kind === 'runout' && r.valid) {
     c.querySelector('.dc-val').textContent = mm(r.tirMeasured);
-    c.querySelector('.dc-sub').textContent = `RL gemessen · e ${mm(r.ecc)} · hoch ${deg(r.fit.highDeg)}`;
+    c.querySelector('.dc-sub').textContent = `RL gemessen · e ${mm(r.ecc)} · hoch ${deg(r.fit.highDeg)}${offTxt(r)}`;
     c.classList.add('ok');
     card.dial.mark(kh, kl);
   } else if (kind === 'face' && n >= 2 && r.R) {
     const vs = r.points.map((p) => p.v);
     c.querySelector('.dc-val').textContent = mm(Math.max(...vs) - Math.min(...vs));
-    c.querySelector('.dc-sub').textContent = r.fit ? `PL gemessen · hoch ${deg(r.highAngle ?? r.fit.highDeg)}` : 'PL gemessen';
+    c.querySelector('.dc-sub').textContent = (r.fit ? `PL gemessen · hoch ${deg(r.highAngle ?? r.fit.highDeg)}` : 'PL gemessen') + offTxt(r);
     c.classList.toggle('ok', !!r.valid);
     card.dial.mark(kh, kl);
   } else {

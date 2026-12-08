@@ -8,16 +8,12 @@
 
 import { DEG, angleOf, normAngle, fitHarmonic, leastSquares, nelderMead } from './math.js';
 import { computeSupports } from './supports.js';
+import { activePoints, excludedPoints } from './points.js';
 
 const range = (arr) => (arr.length ? Math.max(...arr) - Math.min(...arr) : 0);
 
 export function ringPoints(ring) {
-  const pts = [];
-  ring.angles.forEach((phi, k) => {
-    const v = ring.values[k];
-    if (v !== null && v !== undefined && Number.isFinite(v)) pts.push({ phi, v });
-  });
-  return pts;
+  return activePoints(ring);
 }
 
 export function computeFace(input) {
@@ -27,7 +23,7 @@ export function computeFace(input) {
     const points = ringPoints(r);
     const weight = Number.isFinite(r.weight) ? Math.max(0, r.weight) : 1;
     const fit = fitHarmonic(points);
-    const base = { idx, name: r.name || `Planlauf ${idx + 1}`, dia: r.dia, R, side: r.side, sigma, weight, z: r.z, points, fit };
+    const base = { idx, name: r.name || `Planlauf ${idx + 1}`, dia: r.dia, R, side: r.side, sigma, weight, z: r.z, points, fit, excluded: excludedPoints(r) };
     if (!R) return { ...base, valid: false, reason: 'Messdurchmesser fehlt' };
     if (!fit) return { ...base, valid: points.length >= 2, single: true, reason: 'zu wenige Messpunkte für Einzelauswertung' };
     const slope = { x: (sigma * fit.a) / R, y: (sigma * fit.b) / R };

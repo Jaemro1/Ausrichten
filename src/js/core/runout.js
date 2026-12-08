@@ -10,6 +10,7 @@
 
 import { DEG, angleOf, normAngle, fitHarmonic, lineFit, nelderMead } from './math.js';
 import { computeSupports } from './supports.js';
+import { activePoints, excludedPoints } from './points.js';
 import { computeJaws } from './jaws.js';
 
 export const RUNOUT_STRATEGIES = {
@@ -25,12 +26,7 @@ export const CRITERIA = {
 const sigmaOf = (mode) => (mode === 'innen' ? -1 : 1);
 
 export function planePoints(plane) {
-  const pts = [];
-  plane.angles.forEach((phi, k) => {
-    const v = plane.values[k];
-    if (v !== null && v !== undefined && Number.isFinite(v)) pts.push({ phi, v });
-  });
-  return pts;
+  return activePoints(plane);
 }
 
 function predictedAfter(pl, corr) {
@@ -50,7 +46,7 @@ export function computeRunout(input) {
     const fit = fitHarmonic(points);
     const z = Number.isFinite(p.z) ? p.z : 0;
     const weight = Number.isFinite(p.weight) ? Math.max(0, p.weight) : 1;
-    const base = { idx, name: p.name || `Ebene ${idx + 1}`, z, dia: p.dia, mode: p.mode, sigma, weight, points, fit };
+    const base = { idx, name: p.name || `Ebene ${idx + 1}`, z, dia: p.dia, mode: p.mode, sigma, weight, points, fit, excluded: excludedPoints(p) };
     if (!fit) return { ...base, valid: false };
     const d = { x: sigma * fit.a, y: sigma * fit.b };
     return {

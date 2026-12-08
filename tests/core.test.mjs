@@ -206,3 +206,37 @@ test('Backen: Zerlegung auf 0/90/180/270 und 45er-Lage', () => {
   // genau auf einer Backenachse -> nur eine Backe
   assert.equal(computeJaws({ x: 0, y: 0.05 }, 0).pushes.length, 1);
 });
+
+import { toggleOff, activePoints } from '../src/js/core/points.js';
+
+test('Ausgeblendete Messpunkte (Bohrung) werden nicht berücksichtigt', () => {
+  const s = { x: 0.03, y: 0.01 };
+  const pl = makePlane(100, s, { x: 0, y: 0 });
+  const clean = computeRunout({ planes: [structuredClone(pl)], strategy: 'shift' });
+  pl.values[3] += 0.5; // Loch / Ausreißer bei 135°
+  const bad = computeRunout({ planes: [structuredClone(pl)], strategy: 'shift' });
+  assert.ok(Math.abs(bad.s.x - s.x) > 0.01);
+  assert.ok(toggleOff(pl, 135).ok);
+  const fixed = computeRunout({ planes: [pl], strategy: 'shift' });
+  near(fixed.s.x, s.x, 1e-9); near(fixed.s.y, s.y, 1e-9);
+  near(fixed.maxTirAfter, clean.maxTirAfter, 1e-9);
+  assert.equal(fixed.planes[0].excluded.length, 1);
+  assert.equal(fixed.planes[0].points.length, 7);
+  // Wieder einblenden
+  assert.ok(toggleOff(pl, 135).ok);
+  assert.equal(activePoints(pl).length, 8);
+});
+
+test('Ausblenden: Minimum 3 aktive Punkte, Planlauf ebenfalls', () => {
+  const pl = makePlane(0, { x: 0.01, y: 0 }, { x: 0, y: 0 }, 'aussen', 4);
+  assert.ok(toggleOff(pl, 0).ok);
+  const r = toggleOff(pl, 90);
+  assert.equal(r.ok, false);
+  assert.equal(activePoints(pl).length, 3);
+  const g = { x: 0.0001, y: 0 };
+  const ring = makeRing(500, g);
+  ring.values[2] += 0.3;
+  toggleOff(ring, ring.angles[2]);
+  const f = computeFace({ rings: [ring] });
+  near(f.g.x, g.x, 1e-12); near(f.g.y, 0, 1e-12);
+});

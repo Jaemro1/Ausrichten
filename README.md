@@ -21,6 +21,9 @@ Einfach auf Tablet/PC kopieren und im Browser öffnen (Chrome, Edge, Safari, Fir
 - **Schieben mit 4 Backen**: Standard 0°/90°/180°/270°, einstellbar (45°/135°/… oder freier Startwinkel).
   Der Schiebeweg wird auf die zwei passenden Backen aufgeteilt (gegenüberliegende Backe lösen, Backe zustellen),
   mit Messuhr-Sollwert je Backe – in Anweisung, Polardiagramm und 3D.
+- **Messpunkte ausblenden**: einzelne Punkte (z. B. Bohrung getroffen) per Antippen des Winkels oder des Punkts
+  im Polardiagramm / in der Abwicklung aus der Rechnung nehmen und wieder aufnehmen – in Rundlauf, Planlauf und kombiniert.
+  Grau markiert in Eingabe, Diagrammen und 3D; mindestens 3 aktive Punkte je Ebene/Messkreis.
 - **Auflagepunkte**: 3/4/6/8 Punkte, „2 verstellbar + 1/2 fest“ oder frei; *nur unterlegen* oder *± Stellschraube*,
   optional Umdrehungen bei bekannter Gewindesteigung. Zusätzlich ein eigenständiger Auflagepunkte-Rechner.
 - **Eingabe für Werker**: Messwerte rund angeordnet wie auf dem Bauteil, Einheit mm / 1/100 mm / µm,

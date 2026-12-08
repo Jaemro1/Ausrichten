@@ -65,6 +65,7 @@ export function faceCalcView(root, params) {
   const supBox = h('div');
   const tableBox = h('div', { class: 'table-wrap' });
   const cards = new Map();
+  const tog = (r) => (phi) => { const c = cards.get(st.rings[r.idx]?.id); if (c) c.toggle(phi); };
   const title = n === 1 ? 'Planlauf – 1 Messkreis' : n > 2 ? 'Planlauf – Mehrere Messkreise' : 'Planlauf – 2 Messkreise';
 
   const autoSupR = () => {
@@ -98,7 +99,7 @@ export function faceCalcView(root, params) {
           if (!r) return c.appendChild(h('div', { class: 'empty' }, 'Noch keine auswertbaren Messwerte.'));
           const f = ringFit(r);
           c.append(chips(() => viz.refresh()), h('div', { class: 'polar-wrap' },
-            polarChart({ points: r.points, fitted: f, c: r.sigma * r.c, after: r.after, cAfter: r.sigma * r.c, high: r.sigma > 0 ? res.highAngle : res.lowAngle }),
+            polarChart({ points: r.points, excluded: r.excluded, onToggle: tog(r), fitted: f, c: r.sigma * r.c, after: r.after, cAfter: r.sigma * r.c, high: r.sigma > 0 ? res.highAngle : res.lowAngle }),
             h('div', { class: 'polar-info' },
               h('h4', {}, `${r.name} · Ø ${fmtNum(r.R * 2, 0)} mm · Messuhr ${r.side === 'unten' ? 'von unten' : 'von oben'}`),
               kpi('Planlauf gemessen', `${mm(r.tirBefore)} mm`),
@@ -113,7 +114,7 @@ export function faceCalcView(root, params) {
         id: 'unrolled', label: 'Abwicklung', render: (c) => {
           const r = cur();
           if (!r) return c.appendChild(h('div', { class: 'empty' }, 'Noch keine auswertbaren Messwerte.'));
-          c.append(chips(() => viz.refresh()), unrolledChart({ points: r.points, fitted: ringFit(r), after: r.after, high: r.sigma > 0 ? res.highAngle : res.lowAngle }), legend());
+          c.append(chips(() => viz.refresh()), unrolledChart({ points: r.points, excluded: r.excluded, onToggle: tog(r), fitted: ringFit(r), after: r.after, high: r.sigma > 0 ? res.highAngle : res.lowAngle }), legend());
         },
       },
       {

@@ -162,7 +162,6 @@ input.num::placeholder, .txt::placeholder { color: #5d6977; font-weight: 400; fo
 .dc.ok .dc-val { color: var(--meas); }
 .dc-sub { font-size: .72rem; color: var(--muted); line-height: 1.3; }
 .dial-cell { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 1; }
-.dial-ang { font-size: .74rem; font-weight: 700; color: var(--muted); background: var(--card); padding: 0 5px; border-radius: 6px; }
 .dial-cell input.num { width: 84px; min-height: 44px; text-align: center; padding: 0 4px; font-size: 1.02rem; }
 .dial-lg .dial-cell input.num { width: 76px; }
 .dial-xl .dial-cell input.num { width: 68px; font-size: .95rem; }
@@ -346,6 +345,22 @@ input.num::placeholder, .txt::placeholder { color: #5d6977; font-weight: 400; fo
 .chip.chip-face:not(.on) { border-color: rgba(34, 211, 238, .45); }
 .kpi.warnk { border-color: var(--warn); }
 .kpi.warnk .kpi-v { color: var(--warn); }
+
+
+/* Ausgeblendete Messpunkte */
+.dial-ang { display: inline-flex; align-items: center; gap: 4px; font: 700 .74rem var(--font); color: var(--muted); background: var(--card); border: 1px solid transparent; padding: 2px 7px; border-radius: 7px; cursor: pointer; min-height: 24px; -webkit-tap-highlight-color: transparent; }
+.dial-ang:hover { border-color: var(--line); color: var(--text); }
+.dial-ang-x { font-size: .8rem; opacity: .35; }
+.dial-ang:hover .dial-ang-x { opacity: .9; color: var(--bad); }
+.dial-cell.off .dial-ang { color: var(--bad); border-color: rgba(239, 68, 68, .5); background: rgba(239, 68, 68, .12); }
+.dial-cell.off .dial-ang-x { opacity: 1; color: var(--bad); }
+.dial-cell.off input.num, .dial-cell.off input.num:disabled { opacity: .55; text-decoration: line-through; border-style: dashed; border-color: rgba(239, 68, 68, .5); color: var(--muted); background: transparent; }
+.dial-hint { font-size: .8rem; color: var(--muted); margin: 2px 0 4px; }
+.chart .pt-click { cursor: pointer; }
+.chart .pt-hit { fill: transparent; }
+.chart .pt-click:hover .meas-dot { r: 6; }
+.chart .off-x { stroke: #8d9aab; stroke-width: 2.4; stroke-linecap: round; }
+.chart .pt-click:hover .off-x { stroke: var(--bad); }
 
 /* Backen */
 .jaw-sel { display: flex; flex-direction: column; gap: 6px; }

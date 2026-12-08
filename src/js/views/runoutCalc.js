@@ -69,6 +69,7 @@ export function runoutCalcView(root, params) {
   const supBox = h('div');
   const tableBox = h('div', { class: 'table-wrap' });
   const cards = new Map();
+  const tog = (p) => (phi) => { const c = cards.get(st.planes[p.idx]?.id); if (c) c.toggle(phi); };
 
   const title = n === 1 ? 'Rundlauf – 1 Ebene' : n > 5 ? 'Rundlauf – Rohr / Mehrere Ebenen' : `Rundlauf – ${n} Ebenen`;
 
@@ -96,7 +97,7 @@ export function runoutCalcView(root, params) {
           const p = curPlane();
           if (!p) return c.appendChild(h('div', { class: 'empty' }, 'Noch keine auswertbaren Messwerte.'));
           c.append(planeChips(() => viz.refresh()) || '', h('div', { class: 'polar-wrap' },
-            polarChart({ points: p.points, fitted: p.fit.fitted, c: p.fit.c, after: p.after, cAfter: p.fit.c, high: p.fit.highDeg,
+            polarChart({ points: p.points, excluded: p.excluded, onToggle: tog(p), fitted: p.fit.fitted, c: p.fit.c, after: p.after, cAfter: p.fit.c, high: p.fit.highDeg,
               jaws: res.strategy !== 'tilt' ? res.jaws : null }),
             h('div', { class: 'polar-info' },
               h('h4', {}, `${p.name} · z = ${fmtNum(p.z, 0)} mm · ${p.mode === 'innen' ? 'innen' : 'außen'}`),
@@ -113,7 +114,7 @@ export function runoutCalcView(root, params) {
         id: 'unrolled', label: 'Abwicklung', render: (c) => {
           const p = curPlane();
           if (!p) return c.appendChild(h('div', { class: 'empty' }, 'Noch keine auswertbaren Messwerte.'));
-          c.append(planeChips(() => viz.refresh()) || '', unrolledChart({ points: p.points, fitted: p.fit.fitted, after: p.after, high: p.fit.highDeg }), legend());
+          c.append(planeChips(() => viz.refresh()) || '', unrolledChart({ points: p.points, excluded: p.excluded, onToggle: tog(p), fitted: p.fit.fitted, after: p.after, high: p.fit.highDeg }), legend());
         },
       },
       {

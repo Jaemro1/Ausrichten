@@ -7,7 +7,7 @@ import { deg } from '../core/format.js';
 let seqCounter = 0;
 
 /**
- * @param {object} o { angles, values (mm|null), onChange(k, v), label, center (Element) }
+ * @param {object} o { angles, values (mm|null), onChange(k, v), label, center (Element), isOff(phi), onToggle(k) }
  */
 export function dialInput(o) {
   const n = o.angles.length;
@@ -31,7 +31,14 @@ export function dialInput(o) {
     });
     f.dataset.seq = String(base + k);
     fields.push(f);
-    const cell = h('label', { class: 'dial-cell' }, h('span', { class: 'dial-ang' }, deg(phi)), f);
+    const off = o.isOff ? o.isOff(phi) : false;
+    const tog = h('button', {
+      type: 'button', class: 'dial-ang', title: 'Antippen: Messpunkt ausblenden / wieder berücksichtigen',
+      'aria-pressed': String(off),
+      onclick: (e) => { e.preventDefault(); o.onToggle && o.onToggle(k); },
+    }, h('span', { class: 'dial-ang-t' }, deg(phi)), h('span', { class: 'dial-ang-x', 'aria-hidden': 'true' }, '⊘'));
+    const cell = h('div', { class: 'dial-cell' + (off ? ' off' : '') }, tog, f);
+    if (off) f.disabled = true;
     if (circular) {
       const d = screenDir(phi);
       cell.style.left = `${50 + d.x * 41}%`;
@@ -50,6 +57,12 @@ export function dialInput(o) {
         f.parentElement.classList.toggle('hi', k === kHigh);
         f.parentElement.classList.toggle('lo', k === kLow);
       });
+    },
+    setOff(k, off) {
+      const f = fields[k];
+      f.disabled = off;
+      f.parentElement.classList.toggle('off', off);
+      f.parentElement.querySelector('.dial-ang').setAttribute('aria-pressed', String(off));
     },
     refresh(values) {
       fields.forEach((f, k) => f._refresh(values[k]));
