@@ -1,7 +1,8 @@
 // Einstieg & Router (Hash-basiert, funktioniert auch offline aus einer einzelnen Datei)
 import { clear } from './ui/dom.js';
 import { getSettings, getProtocol } from './core/store.js';
-import { homeView, runoutMenuView, faceMenuView } from './views/menus.js';
+import { homeView, runoutMenuView, faceMenuView, combinedMenuView } from './views/menus.js';
+import { combinedCalcView } from './views/combinedCalc.js';
 import { runoutCalcView } from './views/runoutCalc.js';
 import { faceCalcView } from './views/faceCalc.js';
 import { supportCalcView } from './views/supportCalc.js';
@@ -16,6 +17,8 @@ const routes = [
   [/^\/rund\/(\d+)$/, (m) => (root) => runoutCalcView(root, { n: Number(m[1]) })],
   [/^\/plan$/, () => faceMenuView],
   [/^\/plan\/(\d+)$/, (m) => (root) => faceCalcView(root, { n: Number(m[1]) })],
+  [/^\/kombi$/, () => combinedMenuView],
+  [/^\/kombi\/([\w-]+)$/, (m) => (root) => combinedCalcView(root, { key: m[1] })],
   [/^\/auflage$/, () => supportCalcView],
   [/^\/protokolle$/, () => protocolsView],
   [/^\/einstellungen$/, () => settingsView],
@@ -23,6 +26,7 @@ const routes = [
   [/^\/protokoll\/(.+)$/, (m) => (root) => {
     const p = getProtocol(m[1]);
     if (!p) { location.hash = '#/protokolle'; return null; }
+    if (p.kind === 'combined') return combinedCalcView(root, { key: p.state.key, state: p.state });
     if (p.kind === 'face') return faceCalcView(root, { n: p.state.n || p.state.rings.length, state: p.state });
     return runoutCalcView(root, { n: p.state.n || p.state.planes.length, state: p.state });
   }],

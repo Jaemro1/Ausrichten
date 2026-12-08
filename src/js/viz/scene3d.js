@@ -196,21 +196,27 @@ export function createScene3D(container) {
     if (!planes.length) return;
     const dias = planes.map((p) => (p.dia > 0 ? p.dia : null)).filter(Boolean);
     const defDia = dias.length ? Math.max(...dias) : Math.max(300, (m.zTop || 300) * 0.5);
-    const zMaxPlane = Math.max(...planes.map((p) => p.z));
-    const H = Math.max(zMaxPlane * 1.08 + defDia * 0.05, defDia * 0.35, 50);
+    const faceRings = (m.rings || []).filter((r) => r.after && r.R);
+    const ringZs = faceRings.map((r) => r.z).filter((z) => Number.isFinite(z) && z > 0);
+    const zMaxPlane = Math.max(...planes.map((p) => p.z), ...ringZs);
+    const H = ringZs.length && Math.max(...ringZs) >= Math.max(...planes.map((p) => p.z))
+      ? Math.max(...ringZs)
+      : Math.max(zMaxPlane * 1.08 + defDia * 0.05, defDia * 0.35, 50);
     const supR = m.supports ? Math.max(...m.supports.items.map((i) => i.R)) : 0;
-    const maxDim = Math.max(defDia, H, supR * 2);
+    const maxRing = faceRings.length ? Math.max(...faceRings.map((r) => r.R * 2)) : 0;
+    const maxDim = Math.max(defDia, H, supR * 2, maxRing);
     state.U = 3.2 / maxDim;
     const U = state.U;
     // Überhöhung
     const zTopP = H;
-    const devs = planes.flatMap((p) => [Math.hypot(p.d.x, p.d.y), p.form]).concat([Math.hypot(m.s.x + m.t.x * zTopP, m.s.y + m.t.y * zTopP)]);
+    const devs = planes.flatMap((p) => [Math.hypot(p.d.x, p.d.y), p.form]).concat([Math.hypot(m.s.x + m.t.x * zTopP, m.s.y + m.t.y * zTopP)])
+      .concat(faceRings.map((r) => r.tirBefore || 0));
     const maxDev = Math.max(1e-4, ...devs);
     const F = state.factor === 'auto' ? niceFactor((0.07 * maxDim) / maxDev) : state.factor;
     state.usedFactor = F;
     const lam = state.lambda;
     const hb = maxDim * 0.045;
-    const Rt = Math.max(defDia * 0.75, supR * 1.25);
+    const Rt = Math.max(defDia * 0.75, supR * 1.25, maxRing * 0.6);
     addTable(Rt, maxDim);
 
     const sorted = [...planes].sort((a, b) => a.z - b.z);
@@ -358,6 +364,42 @@ export function createScene3D(container) {
       label(`neigt nach ${deg(m.tAngle)}`, to, 'l3d-meas');
     }
 
+    // Planflächen-Messkreise (kombinierte Auswertung)
+    faceRings.forEach((r, ri) => {
+      const zf = Number.isFinite(r.z) && r.z > 0 ? r.z : H;
+      const c = centerAt(zf);
+      const rel = (phi) => (r.fit ? r.sigma * (r.fit.fitted(phi) - r.fit.c) : 0);
+      const pts = [], disc = [];
+      for (let i = 0; i < 96; i++) {
+        const phi = (360 * i) / 96;
+        const x = c.x + r.R * Math.cos(phi * DEG), y = c.y + r.R * Math.sin(phi * DEG);
+        const v = W(x, y, zf + hb + lift(x, y) + F * rel(phi));
+        pts.push(v);
+        disc.push(v);
+      }
+      const col = lam > 0.99 ? COL.after : COL.fit;
+      tubeOf(pts, col, ringR * 1.1, true, 0.45);
+      // Flächen-Scheibe
+      const cen = W(c.x, c.y, zf + hb + lift(c.x, c.y));
+      const pos = [];
+      for (let i = 0; i < disc.length; i++) {
+        const a = disc[i], b = disc[(i + 1) % disc.length];
+        pos.push(cen.x, cen.y, cen.z, a.x, a.y, a.z, b.x, b.y, b.z);
+      }
+      const dg = new THREE.BufferGeometry();
+      dg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      dg.computeVertexNormals();
+      content.add(new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false })));
+      for (const q of r.points) {
+        const x = c.x + r.R * Math.cos(q.phi * DEG), y = c.y + r.R * Math.sin(q.phi * DEG);
+        const h0 = r.fit ? r.sigma * (q.v - r.fit.c) : 0;
+        sphere(W(x, y, zf + hb + lift(x, y) + F * h0), 0xffffff, ringR * 1.6);
+      }
+      const la = (200 + ri * 40) * DEG;
+      const lx = c.x + r.R * Math.cos(la), ly = c.y + r.R * Math.sin(la);
+      label(`${r.name}  PL ${mm(lam > 0.99 ? r.tirAfter : r.tirBefore)}`, W(lx, ly, zf + hb + lift(lx, ly) + F * rel(la)), lam > 0.99 ? 'l3d-after' : 'l3d-fit');
+    });
+
     addSupports(sup, null, F, hb, maxDim);
     state.center = ((H * 0.5 + hb) * U);
   }
@@ -481,7 +523,12 @@ export function createScene3D(container) {
     content = new THREE.Group();
     scene.add(content);
     if (state.model) {
-      if (state.model.type === 'runout') buildRunout(state.model);
+      const m = state.model;
+      if (m.type === 'runout') buildRunout(m);
+      else if (m.type === 'combined') {
+        if (m.planes.some((p) => p.valid)) buildRunout(m);
+        else if (m.faceModel) buildFace(m.faceModel);
+      }
       else buildFace(state.model);
     }
     render();

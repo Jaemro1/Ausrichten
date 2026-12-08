@@ -140,3 +140,51 @@ test('nelderMead findet Minimum', () => {
   const r = nelderMead((x) => (x[0] - 1) ** 2 + Math.abs(x[1] + 2), [0, 0], 0.5);
   near(r.x[0], 1, 1e-3); near(r.x[1], -2, 1e-3);
 });
+
+import { computeCombined } from '../src/js/core/combined.js';
+
+function combinedPart({ s, t, delta = { x: 0, y: 0 } }) {
+  // Rechtwinklige Planfläche zur Achse hat Steigung -t; delta = Rechtwinkligkeitsfehler
+  const gf = { x: -t.x + delta.x, y: -t.y + delta.y };
+  return {
+    planes: [makePlane(100, s, t), makePlane(600, s, t, 'innen')],
+    rings: [makeRing(800, gf, 'oben', 0.1), makeRing(400, gf, 'unten', -0.2, 12)],
+    supports: { list: makeSupports('3'), mode: 'shim' },
+  };
+}
+
+test('Kombiniert: rechtwinkliges Bauteil wird vollständig ausgerichtet', () => {
+  const s = { x: 0.04, y: -0.01 }, t = { x: 0.0001, y: 0.00005 };
+  const r = computeCombined({ ...combinedPart({ s, t }), strategy: 'shiftTilt' });
+  assert.ok(r.ok);
+  near(r.s.x, s.x, 1e-9); near(r.s.y, s.y, 1e-9);
+  near(r.g.x, t.x, 1e-12); near(r.g.y, t.y, 1e-12);
+  near(r.maxRunAfter, 0, 1e-9); near(r.maxFaceAfter, 0, 1e-9);
+  near(r.conflictPerMeter, 0, 1e-9);
+  // Auflageebene kippt um t (Seite der Neigung anheben)
+  near(r.supports.achieved.x, t.x, 1e-12);
+});
+
+test('Kombiniert: Rechtwinkligkeitsfehler -> Kompromiss, Priorität wirkt', () => {
+  const s = { x: 0.02, y: 0 }, t = { x: 0.0001, y: 0 }, delta = { x: 0.0001, y: 0 };
+  const base = combinedPart({ s, t, delta });
+  const bal = computeCombined({ ...base, priority: 'balanced' });
+  const run = computeCombined({ ...base, priority: 'runout' });
+  const fac = computeCombined({ ...base, priority: 'face' });
+  near(bal.conflictPerMeter, 0.1, 1e-9);
+  assert.ok(run.maxRunAfter < bal.maxRunAfter && bal.maxRunAfter < fac.maxRunAfter);
+  assert.ok(fac.maxFaceAfter < bal.maxFaceAfter && bal.maxFaceAfter < run.maxFaceAfter);
+  const mm = computeCombined({ ...base, criterion: 'minimax' });
+  assert.ok(Math.max(mm.maxRunAfter, mm.maxFaceAfter) <= Math.max(bal.maxRunAfter, bal.maxFaceAfter) + 1e-9);
+});
+
+test('Kombiniert: nur Planlauf -> nur Kippen, nur Schieben lässt Fläche unverändert', () => {
+  const g = { x: 0.00005, y: 0 };
+  const r = computeCombined({ planes: [], rings: [makeRing(600, g)], strategy: 'shiftTilt' });
+  assert.equal(r.strategy, 'tilt');
+  near(r.g.x, -g.x, 1e-12);
+  const part = combinedPart({ s: { x: 0.03, y: 0 }, t: { x: 0.0001, y: 0 } });
+  const sh = computeCombined({ ...part, strategy: 'shift' });
+  near(sh.g.x, 0, 1e-12);
+  near(sh.maxFaceAfter, sh.maxFaceBefore, 1e-12);
+});

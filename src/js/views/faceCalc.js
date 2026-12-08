@@ -1,7 +1,7 @@
 // Planlauf-Rechner: 1 bis 10 Messkreise, Best-Fit-Ebene, Korrektur über Auflagepunkte.
 import { h, clear, segmented, icon, debounce, toast, ask } from '../ui/dom.js';
 import { numField, Keypad } from '../ui/numfield.js';
-import { dialInput } from '../ui/dialinput.js';
+import { measureCard, updateCard, newRing, nextId } from '../ui/measureCards.js';
 import { vizPanel } from '../ui/vizpanel.js';
 import { supportsEditor, supportsResult, defaultSupportState } from '../ui/supportsEditor.js';
 import { computeFace } from '../core/face.js';
@@ -13,12 +13,6 @@ import { polarChart, unrolledChart, faceSection } from '../viz/charts.js';
 import { pageHeader, actionBtn, card, metaCard, instructionsView, kpi, beforeAfter, tolBadge, printHeader } from './common.js';
 
 export const MAX_RINGS = 10;
-const POINT_CHOICES = [3, 4, 6, 8, 12, 16, 24];
-let uid = 1;
-
-function newRing(i, count, dia) {
-  return { id: uid++, name: `Planlauf ${i + 1}`, dia, side: 'oben', weight: 1, z: null, count, angles: evenAngles(count), values: new Array(count).fill(null) };
-}
 
 export function newFaceState(n) {
   const cnt = getSettings().defaultPoints || 8;
@@ -59,7 +53,7 @@ export function faceCalcView(root, params) {
     if (d && d.n === n && d.rings && d.rings.length) { st = d; restored = d.rings.some((r) => r.values.some((v) => v !== null)); }
     else st = newFaceState(n);
   }
-  st.rings.forEach((r) => (r.id = uid++));
+  st.rings.forEach((r) => (r.id = nextId()));
 
   let res = null;
   let sel = 0;
@@ -70,8 +64,7 @@ export function faceCalcView(root, params) {
   const instrBox = h('div');
   const supBox = h('div');
   const tableBox = h('div', { class: 'table-wrap' });
-  const centers = new Map();
-  const dials = new Map();
+  const cards = new Map();
   const title = n === 1 ? 'Planlauf – 1 Messkreis' : n > 2 ? 'Planlauf – Mehrere Messkreise' : 'Planlauf – 2 Messkreise';
 
   const autoSupR = () => {
@@ -136,8 +129,7 @@ export function faceCalcView(root, params) {
 
   function renderInputs() {
     clear(left);
-    centers.clear();
-    dials.clear();
+    cards.clear();
     if (restored) {
       left.appendChild(h('div', { class: 'banner' }, 'Letzte Eingaben wiederhergestellt.',
         h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { st = newFaceState(n); restored = false; changed(true); } }, 'Neu beginnen')));
@@ -177,74 +169,18 @@ export function faceCalcView(root, params) {
   }
 
   function ringCard(r, i) {
-    const center = h('div', { class: 'dc' }, h('div', { class: 'dc-name' }, r.name), h('div', { class: 'dc-val' }, '–'), h('div', { class: 'dc-sub' }, ''));
-    centers.set(r.id, center);
-    const dial = dialInput({ angles: r.angles, values: r.values, label: r.name, center, onChange: (k, v) => { r.values[k] = v; changed(); } });
-    dials.set(r.id, dial);
-    const countChips = h('div', { class: 'chips chips-sm' },
-      POINT_CHOICES.map((c) => h('button', { type: 'button', class: 'chip' + (r.count === c && !r.custom ? ' on' : ''), onclick: () => setCount(r, c) }, String(c))),
-      h('button', { type: 'button', class: 'chip' + (r.custom ? ' on' : ''), onclick: () => { r.custom = true; renderInputs(); } }, 'frei'),
-    );
-    const customRow = r.custom ? h('label', { class: 'field' }, h('span', {}, 'Winkel frei (mit Leerzeichen oder ; trennen)'),
-      h('input', { type: 'text', class: 'txt', value: r.angles.map((a) => fmtNum(a, 1, { trim: true })).join('  '),
-        onchange: (e) => {
-          const arr = e.target.value.split(/[\s;]+/).map((x) => parseNum(x)).filter((x) => Number.isFinite(x)).map((x) => ((x % 360) + 360) % 360);
-          const uniq = [...new Set(arr)].sort((a, b) => a - b).slice(0, 36);
-          if (uniq.length >= 2) {
-            const old = new Map(r.angles.map((a, k) => [a, r.values[k]]));
-            r.angles = uniq; r.values = uniq.map((a) => old.get(a) ?? null); r.count = uniq.length;
-            changed(true);
-          } else toast('Mindestens 2 verschiedene Winkel angeben');
-        } })) : null;
-    return h('section', { class: 'card plane-card' },
-      h('div', { class: 'card-head' },
-        h('input', { type: 'text', class: 'txt title-input', value: r.name, oninput: (e) => { r.name = e.target.value; center.querySelector('.dc-name').textContent = r.name; changed(); } }),
-        h('div', { class: 'row gap' },
-          h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { r.values = r.values.map(() => null); dial.refresh(r.values); changed(); } }, icon('reset'), 'Leeren'),
-          st.rings.length > 1 ? h('button', { type: 'button', class: 'btn btn-sm btn-icon', title: 'Messkreis entfernen', onclick: () => { st.rings.splice(i, 1); st.rings.forEach((x, k) => { if (/^Planlauf \d+$/.test(x.name)) x.name = `Planlauf ${k + 1}`; }); changed(true); } }, icon('trash')) : null,
-        ),
-      ),
-      h('div', { class: 'plane-params' },
-        h('label', { class: 'field' }, h('span', {}, 'Mess-Ø [mm]'),
-          numField({ kind: 'mm', value: r.dia, label: `${r.name} Messdurchmesser`, onChange: (v) => { r.dia = v; changed(); } })),
-        h('div', { class: 'field' }, h('span', {}, 'Messuhr'),
-          segmented([['oben', 'von oben'], ['unten', 'von unten']], r.side, (v) => { r.side = v; changed(); }, { small: true })),
-        h('label', { class: 'field field-xs' }, h('span', {}, 'Gewicht'),
-          numField({ kind: 'num', value: r.weight, label: `${r.name} Gewicht`, onChange: (v) => { r.weight = v ?? 1; changed(); } })),
-      ),
-      h('div', { class: 'field' }, h('span', {}, 'Messpunkte'), countChips),
-      customRow,
-      dial.el,
-    );
-  }
-
-  function setCount(r, c) {
-    const old = new Map(r.angles.map((a, k) => [a, r.values[k]]));
-    r.custom = false; r.count = c; r.angles = evenAngles(c); r.values = r.angles.map((a) => old.get(a) ?? null);
-    changed(true);
+    const c = measureCard(r, {
+      kind: 'face', changed,
+      onRemove: st.rings.length > 1 ? () => { st.rings.splice(i, 1); st.rings.forEach((x, k) => { if (/^Planlauf \d+$/.test(x.name)) x.name = `Planlauf ${k + 1}`; }); changed(true); } : null,
+    });
+    cards.set(r.id, c);
+    return c.el;
   }
 
   function updateResults() {
     res = computeFace(st);
     clear(kpiBox); clear(instrBox); clear(supBox); clear(tableBox);
-    st.rings.forEach((r, i) => {
-      const c = centers.get(r.id), rr = res.rings[i], dial = dials.get(r.id);
-      if (!c || !rr) return;
-      if (rr.points.length >= 2) {
-        const vs = rr.points.map((p) => p.v);
-        c.querySelector('.dc-val').textContent = mm(Math.max(...vs) - Math.min(...vs));
-        c.querySelector('.dc-sub').textContent = rr.valid && rr.fit ? `PL gemessen · hoch ${deg(rr.highAngle)}` : 'PL gemessen';
-        c.classList.toggle('ok', !!rr.valid);
-        let kh = -1, kl = -1;
-        r.values.forEach((v, k) => { if (v === null) return; if (kh < 0 || v > r.values[kh]) kh = k; if (kl < 0 || v < r.values[kl]) kl = k; });
-        dial.mark(kh, kl);
-      } else {
-        c.querySelector('.dc-val').textContent = '–';
-        c.querySelector('.dc-sub').textContent = !r.dia ? 'Mess-Ø fehlt' : `${rr.points.length} Werte`;
-        c.classList.remove('ok');
-        dial.mark(-1, -1);
-      }
-    });
+    st.rings.forEach((r, i) => updateCard(cards.get(r.id), r, res.rings[i], 'face'));
     if (!res.ok) {
       kpiBox.appendChild(h('div', { class: 'empty' }, res.message));
       vizRefresh();

@@ -108,3 +108,61 @@ export function faceInstructions(res) {
   });
   return steps;
 }
+
+export function combinedInstructions(res) {
+  if (!res || !res.ok) return [];
+  const steps = [];
+  const validP = res.planes.filter((p) => p.valid);
+  const validR = res.rings.filter((r) => r.after);
+  const zRef = Math.max(res.zTop, ...validR.map((r) => r.R * 2), 1);
+  const doTilt = res.strategy !== 'shift' && res.gAbs * zRef >= TINY;
+  const doShift = res.strategy !== 'tilt' && res.sAbs >= TINY;
+  res.notes.forEach((nt) => steps.push({ title: 'Hinweis', lines: [nt], note: true }));
+  if (res.conflictPerMeter !== null && res.conflictPerMeter * zRef / 1000 >= TINY) {
+    steps.push({
+      title: 'Achtung: Fläche nicht rechtwinklig zur Achse',
+      note: true,
+      lines: [
+        `Planfläche und Bauteilachse weichen um ${fmtNum(res.conflictPerMeter, 3)} mm/m von 90° ab. Rundlauf und Planlauf lassen sich deshalb nicht gleichzeitig auf null bringen.`,
+        `Berechnet ist ein Kompromiss (${res.priority === 'runout' ? 'Rundlauf vorrangig' : res.priority === 'face' ? 'Planlauf vorrangig' : 'ausgewogen'}). Priorität oben unter „Auswertung“ änderbar.`,
+      ],
+    });
+  }
+  if (!doTilt && !doShift) steps.push({ title: 'Kein Ausrichten nötig', lines: ['Schiebeweg und Kippung sind vernachlässigbar.'] });
+  let n = 1;
+  if (doTilt) {
+    const lines = [];
+    if (res.axisBefore) lines.push(`Achse: ${fmtNum(res.axisBefore.perMeter, 3)} mm/m → nachher ${fmtNum(res.axisAfter.perMeter, 3)} mm/m`);
+    if (res.faceBefore) lines.push(`Planfläche: ${fmtNum(res.faceBefore.perMeter, 3)} mm/m (hoch bei ${at(res.faceBefore.highAngle)}) → nachher ${fmtNum(res.faceAfter.perMeter, 3)} mm/m`);
+    const sub = supportSteps(res.supports);
+    lines.push(sub.length ? 'Auflagepunkte verstellen:' : `Auf der Seite ${at(res.tAngle)} anheben bzw. gegenüber absenken (${fmtNum(res.tPerMeter, 3)} mm/m).`);
+    steps.push({
+      title: `${n++}. Kippen`, lines, items: sub,
+      tip: 'Kontrolle: Messuhr senkrecht auf das Bauteil über dem Auflagepunkt setzen, auf 0 stellen und um den angegebenen Wert verstellen.',
+      warn: res.supports && res.supports.note ? res.supports.note : null,
+    });
+  }
+  if (doShift) {
+    const ref = [...validP].sort((a, b) => a.z - b.z)[0];
+    steps.push({
+      title: `${n++}. Schieben`,
+      lines: [
+        `Markierung ${at(res.pushAngle)} zur Messuhr drehen – Messuhr an ${ref.name} (z = ${fmtNum(ref.z, 0)} mm, ${ref.sigma > 0 ? 'außen' : 'innen'}).`,
+        'Messuhr auf 0 stellen.',
+        `Bauteil an dieser Stelle Richtung Tischmitte drücken, bis die Messuhr ${ref.sigma > 0 ? '−' : '+'}${mm(res.sAbs)} mm anzeigt.`,
+      ],
+      big: `${mm(res.sAbs)} mm bei ${deg(res.pushAngle)}`,
+      tip: `Bewegung Richtung ${deg(res.moveAngle)}. Schieben ändert den Planlauf nicht.${doTilt ? ' Erst kippen, dann schieben.' : ''}`,
+    });
+  }
+  if (doTilt || doShift) {
+    steps.push({
+      title: `${n}. Kontrollmessung`,
+      lines: [
+        ...validP.map((p) => `Rundlauf ${p.name}: erwartet ${mm(p.tirAfter)} mm (vorher ${mm(p.tirMeasured)} mm)`),
+        ...validR.map((r) => `Planlauf ${r.name} (Ø ${fmtNum(r.R * 2, 0)}): erwartet ${mm(r.tirAfter)} mm (vorher ${mm(r.tirBefore)} mm)`),
+      ],
+    });
+  }
+  return steps;
+}

@@ -332,6 +332,17 @@ input.num::placeholder, .txt::placeholder { color: #5d6977; font-weight: 400; fo
 .toast { position: fixed; left: 50%; bottom: 30px; transform: translate(-50%, 30px); background: var(--card2); border: 1px solid var(--line); color: var(--text); padding: 12px 20px; border-radius: 12px; box-shadow: var(--shadow); opacity: 0; transition: all .25s; z-index: 60; font-weight: 600; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* Kombiniert */
+.sec-title { font-size: 1.05rem; margin: 22px 0 10px; padding-left: 10px; border-left: 4px solid var(--meas); }
+.sec-title.kt-face-t { border-left-color: var(--fit); }
+.kind-tag { font-size: .75rem; font-weight: 800; padding: 3px 8px; border-radius: 6px; letter-spacing: .03em; }
+.kt-run { background: rgba(255, 138, 0, .18); color: var(--meas); }
+.kt-face { background: rgba(34, 211, 238, .16); color: var(--fit); }
+.face-card { border-top: 3px solid rgba(34, 211, 238, .5); }
+.chip.chip-face:not(.on) { border-color: rgba(34, 211, 238, .45); }
+.kpi.warnk { border-color: var(--warn); }
+.kpi.warnk .kpi-v { color: var(--warn); }
+
 /* Dialog */
 .dlg-back { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .dlg { width: min(440px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; }

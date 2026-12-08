@@ -15,6 +15,9 @@ Einfach auf Tablet/PC kopieren und im Browser öffnen (Chrome, Edge, Safari, Fir
   - Kriterium *Gauß* (kleinste Quadrate) oder *Minimax* (kleinster maximaler Rundlauf)
   - Gewichtung je Ebene, erwarteter Rundlauf nach Korrektur, Formfehler-Anteil
 - **Planlauf**: 1 bis 10 Messkreise (auch auf unterschiedlichen Höhen, Messuhr von oben/unten), Best-Fit-Ebene
+- **Rund- & Planlauf kombiniert**: Rundlauf-Ebenen und Planlauf-Messkreise am selben Bauteil, gemeinsamer Best Fit
+  (Kippen wirkt auf beides, Schieben nur auf den Rundlauf), Priorität Rundlauf / ausgewogen / Planlauf,
+  Anzeige der Rechtwinkligkeit Planfläche ↔ Achse (Bauteilfehler, nicht ausrichtbar)
 - **Auflagepunkte**: 3/4/6/8 Punkte, „2 verstellbar + 1/2 fest“ oder frei; *nur unterlegen* oder *± Stellschraube*,
   optional Umdrehungen bei bekannter Gewindesteigung. Zusätzlich ein eigenständiger Auflagepunkte-Rechner.
 - **Eingabe für Werker**: Messwerte rund angeordnet wie auf dem Bauteil, Einheit mm / 1/100 mm / µm,

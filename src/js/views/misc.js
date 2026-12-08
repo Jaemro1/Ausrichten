@@ -15,8 +15,10 @@ export function protocolsView(root) {
       return;
     }
     for (const p of items) {
-      const kind = p.kind === 'face' ? 'Planlauf' : 'Rundlauf';
-      const cnt = p.kind === 'face' ? `${p.state.rings?.length || 0} Messkreis(e)` : `${p.state.planes?.length || 0} Ebene(n)`;
+      const kind = p.kind === 'face' ? 'Planlauf' : p.kind === 'combined' ? 'Rund- & Planlauf' : 'Rundlauf';
+      const cnt = p.kind === 'face' ? `${p.state.rings?.length || 0} Messkreis(e)`
+        : p.kind === 'combined' ? `${p.state.planes?.length || 0} Ebene(n), ${p.state.rings?.length || 0} Messkreis(e)`
+          : `${p.state.planes?.length || 0} Ebene(n)`;
       list.appendChild(h('div', { class: 'proto' },
         h('a', { class: 'proto-main', href: `#/protokoll/${p.id}` },
           h('div', { class: 'proto-name' }, p.name),
@@ -98,6 +100,10 @@ export function helpView(root) {
       'Messdurchmesser eingeben, auf dem die Messuhr läuft. Messuhr von oben: höherer Wert = Fläche höher. Von unten wird automatisch umgerechnet.',
       'Mehrere Messkreise dürfen auf unterschiedlichen Höhen liegen (Absätze, Flansch) – es zählt nur die gemeinsame Schieflage.',
       'Auflagepunkte: Anordnung wählen (3, 4, 6, 8 Punkte oder mit festen Punkten). „Nur unterlegen“ rechnet nur positive Werte, „± um Mitte“ für Stellschrauben, die in beide Richtungen gehen.',
+    ),
+    sec('Rund- & Planlauf kombiniert',
+      'Kippen über die Auflagepunkte verändert gleichzeitig die Neigung der Achse (Rundlauf) und der Planfläche (Planlauf). Schieben verändert nur den Rundlauf.',
+      'Die App rechnet einen gemeinsamen Best Fit. Ist die Planfläche am Bauteil nicht genau rechtwinklig zur Achse, wird das als „Rechtwinkligkeit Fläche ↔ Achse“ angezeigt – dieser Anteil lässt sich durch Ausrichten nicht beseitigen. Mit der Priorität (Rundlauf / ausgewogen / Planlauf) wird festgelegt, welche Messung wichtiger ist.',
     ),
     sec('Gauß oder Minimax?',
       'Gauß (kleinste Quadrate) mittelt alle Messwerte – Standard, robust gegen einzelne Ablesefehler.',

@@ -1,7 +1,8 @@
 // Rundlauf-Rechner: 1 bis 15 Messebenen, Best Fit über Schieben/Kippen.
 import { h, clear, segmented, icon, debounce, toast, ask } from '../ui/dom.js';
 import { numField, Keypad } from '../ui/numfield.js';
-import { dialInput } from '../ui/dialinput.js';
+import { measureCard, updateCard, newPlane, nextId } from '../ui/measureCards.js';
+export { newPlane };
 import { vizPanel } from '../ui/vizpanel.js';
 import { supportsEditor, supportsResult, defaultSupportState } from '../ui/supportsEditor.js';
 import { computeRunout, defaultSupportRadius, RUNOUT_STRATEGIES } from '../core/runout.js';
@@ -13,12 +14,6 @@ import { polarChart, unrolledChart, axisCharts } from '../viz/charts.js';
 import { pageHeader, actionBtn, card, metaCard, instructionsView, kpi, beforeAfter, tolBadge, printHeader } from './common.js';
 
 export const MAX_PLANES = 15;
-const POINT_CHOICES = [3, 4, 6, 8, 12, 16, 24];
-let uid = 1;
-
-export function newPlane(i, count, z) {
-  return { id: uid++, name: `Ebene ${i + 1}`, z, dia: 500, mode: 'aussen', weight: 1, count, angles: evenAngles(count), values: new Array(count).fill(null) };
-}
 
 export function newRunoutState(n) {
   const cnt = getSettings().defaultPoints || 8;
@@ -60,7 +55,7 @@ export function runoutCalcView(root, params) {
     if (d && d.n === n && d.planes && d.planes.length) { st = d; restored = d.planes.some((p) => p.values.some((v) => v !== null)); }
     else st = newRunoutState(n);
   }
-  st.planes.forEach((p) => (p.id = uid++));
+  st.planes.forEach((p) => (p.id = nextId()));
 
   let res = null;
   let selPlane = 0;
@@ -72,8 +67,7 @@ export function runoutCalcView(root, params) {
   const instrBox = h('div');
   const supBox = h('div');
   const tableBox = h('div', { class: 'table-wrap' });
-  const dialCenters = new Map();
-  const dials = new Map();
+  const cards = new Map();
 
   const title = n === 1 ? 'Rundlauf – 1 Ebene' : n > 5 ? 'Rundlauf – Rohr / Mehrere Ebenen' : `Rundlauf – ${n} Ebenen`;
 
@@ -136,8 +130,7 @@ export function runoutCalcView(root, params) {
   // ---------- Eingaben
   function renderInputs() {
     clear(left);
-    dialCenters.clear();
-    dials.clear();
+    cards.clear();
     if (restored) {
       left.appendChild(h('div', { class: 'banner' }, 'Letzte Eingaben wiederhergestellt.',
         h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { st = newRunoutState(n); restored = false; changed(true); } }, 'Neu beginnen')));
@@ -187,64 +180,14 @@ export function runoutCalcView(root, params) {
   }
 
   function planeCard(p, i) {
-    const center = h('div', { class: 'dc' }, h('div', { class: 'dc-name' }, p.name), h('div', { class: 'dc-val' }, '–'), h('div', { class: 'dc-sub' }, ''));
-    dialCenters.set(p.id, center);
-    const dial = dialInput({
-      angles: p.angles, values: p.values, label: p.name, center,
-      onChange: (k, v) => { p.values[k] = v; changed(); },
+    const c = measureCard(p, {
+      kind: 'runout', changed,
+      onRemove: st.planes.length > 1 ? () => { st.planes.splice(i, 1); renumber(); changed(true); } : null,
     });
-    dials.set(p.id, dial);
-    const countChips = h('div', { class: 'chips chips-sm' },
-      POINT_CHOICES.map((c) => h('button', {
-        type: 'button', class: 'chip' + (p.count === c && !p.custom ? ' on' : ''),
-        onclick: () => setCount(p, c),
-      }, String(c))),
-      h('button', { type: 'button', class: 'chip' + (p.custom ? ' on' : ''), onclick: () => { p.custom = true; renderInputs(); } }, 'frei'),
-    );
-    const customRow = p.custom ? h('label', { class: 'field' }, h('span', {}, 'Winkel frei (mit Leerzeichen oder ; trennen)'),
-      h('input', { type: 'text', class: 'txt', value: p.angles.map((a) => fmtNum(a, 1, { trim: true })).join('  '),
-        onchange: (e) => {
-          const arr = e.target.value.split(/[\s;]+/).map((x) => parseNum(x)).filter((x) => Number.isFinite(x)).map((x) => ((x % 360) + 360) % 360);
-          const uniq = [...new Set(arr)].sort((a, b) => a - b).slice(0, 36);
-          if (uniq.length >= 3) {
-            const old = new Map(p.angles.map((a, k) => [a, p.values[k]]));
-            p.angles = uniq; p.values = uniq.map((a) => old.get(a) ?? null); p.count = uniq.length;
-            changed(true);
-          } else toast('Mindestens 3 verschiedene Winkel angeben');
-        } })) : null;
-
-    return h('section', { class: 'card plane-card', 'data-plane': String(p.id) },
-      h('div', { class: 'card-head' },
-        h('input', { type: 'text', class: 'txt title-input', value: p.name, oninput: (e) => { p.name = e.target.value; center.querySelector('.dc-name').textContent = p.name; changed(); } }),
-        h('div', { class: 'row gap' },
-          h('button', { type: 'button', class: 'btn btn-sm', title: 'Werte löschen', onclick: () => { p.values = p.values.map(() => null); dial.refresh(p.values); changed(); } }, icon('reset'), 'Leeren'),
-          st.planes.length > 1 ? h('button', { type: 'button', class: 'btn btn-sm btn-icon', title: 'Ebene entfernen', onclick: () => { st.planes.splice(i, 1); renumber(); changed(true); } }, icon('trash')) : null,
-        ),
-      ),
-      h('div', { class: 'plane-params' },
-        h('label', { class: 'field' }, h('span', {}, 'Höhe z ab Auflage [mm]'),
-          numField({ kind: 'mm', value: p.z, label: `${p.name} Höhe z`, onChange: (v) => { p.z = v ?? 0; changed(); } })),
-        h('label', { class: 'field' }, h('span', {}, 'Ø [mm]'),
-          numField({ kind: 'mm', value: p.dia, label: `${p.name} Durchmesser`, placeholder: 'für 3D', onChange: (v) => { p.dia = v; changed(); } })),
-        h('div', { class: 'field' }, h('span', {}, 'Messung'),
-          segmented([['aussen', 'Außen'], ['innen', 'Innen']], p.mode, (v) => { p.mode = v; changed(); }, { small: true })),
-        h('label', { class: 'field field-xs' }, h('span', {}, 'Gewicht'),
-          numField({ kind: 'num', value: p.weight, label: `${p.name} Gewicht`, onChange: (v) => { p.weight = v ?? 1; changed(); } })),
-      ),
-      h('div', { class: 'field' }, h('span', {}, 'Messpunkte'), countChips),
-      customRow,
-      dial.el,
-    );
+    cards.set(p.id, c);
+    return c.el;
   }
 
-  function setCount(p, c) {
-    const old = new Map(p.angles.map((a, k) => [a, p.values[k]]));
-    p.custom = false;
-    p.count = c;
-    p.angles = evenAngles(c);
-    p.values = p.angles.map((a) => old.get(a) ?? null);
-    changed(true);
-  }
   function renumber() {
     st.planes.forEach((p, i) => { if (/^Ebene \d+$/.test(p.name)) p.name = `Ebene ${i + 1}`; });
   }
@@ -253,27 +196,7 @@ export function runoutCalcView(root, params) {
   function updateResults() {
     res = computeRunout({ ...st, supports: st.strategy === 'shift' ? null : st.supports });
     clear(kpiBox); clear(instrBox); clear(supBox); clear(tableBox);
-    // Mitte der Kreise
-    for (const p of st.planes) {
-      const c = dialCenters.get(p.id);
-      const rp = res.planes[st.planes.indexOf(p)];
-      if (!c || !rp) continue;
-      const dial = dials.get(p.id);
-      if (rp.valid) {
-        c.querySelector('.dc-val').textContent = `${mm(rp.tirMeasured)}`;
-        c.querySelector('.dc-sub').textContent = `RL gemessen · e ${mm(rp.ecc)} · hoch ${deg(rp.fit.highDeg)}`;
-        c.classList.add('ok');
-        const vals = p.values.map((v) => (v === null ? null : v));
-        let kh = -1, kl = -1;
-        vals.forEach((v, k) => { if (v === null) return; if (kh < 0 || v > vals[kh]) kh = k; if (kl < 0 || v < vals[kl]) kl = k; });
-        dial.mark(kh, kl);
-      } else {
-        c.querySelector('.dc-val').textContent = '–';
-        c.querySelector('.dc-sub').textContent = `${rp.points.length} von mind. 3 Werten`;
-        c.classList.remove('ok');
-        dial.mark(-1, -1);
-      }
-    }
+    st.planes.forEach((p, i) => updateCard(cards.get(p.id), p, res.planes[i], 'runout'));
     if (!res.ok) {
       kpiBox.appendChild(h('div', { class: 'empty' }, res.message));
       vizRefresh();

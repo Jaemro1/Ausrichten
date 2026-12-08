@@ -25,7 +25,7 @@ export function homeView(root) {
     h('div', { class: 'tiles tiles-big' },
       tile({ href: '#/rund', title: 'Ausrichten Rundlauf', sub: '1 Ebene · mehrere Ebenen · Rohr Best Fit – Schieben & Kippen', art: ART.rund }),
       tile({ href: '#/plan', title: 'Ausrichten Planlauf', sub: '1 oder mehrere Messkreise · Auflagepunkte · Unterlegen', art: ART.plan }),
-      tile({ title: 'Rund- & Planlauf kombiniert', sub: 'in Vorbereitung', art: ART.combo, disabled: true, badge: 'bald' }),
+      tile({ href: '#/kombi', title: 'Rund- & Planlauf kombiniert', sub: 'gemeinsamer Best Fit – Schieben & Kippen für beides', art: ART.combo }),
     ),
     h('div', { class: 'tiles tiles-small' },
       tile({ href: '#/protokolle', title: 'Protokolle', sub: 'gespeicherte Messungen' }),
@@ -59,6 +59,18 @@ export function faceMenuView(root) {
       tile({ href: '#/plan/2', title: '2 Planläufe', sub: 'z. B. innen & außen oder zwei Absätze', art: ART.ring(2) }),
       tile({ href: '#/plan/3', title: 'Mehrere Planläufe', sub: 'bis 10 Messkreise, Best-Fit-Ebene', art: ART.ring(4) }),
       tile({ href: '#/auflage', title: 'Auflagepunkte-Rechner', sub: 'Neigung bekannt → Unterlegen an 2, 3, 4 … Punkten', art: ART.sup }),
+    ),
+  );
+}
+
+export function combinedMenuView(root) {
+  root.append(
+    pageHeader({ title: 'Rund- & Planlauf kombiniert', back: '#/', backLabel: 'Start', crumbs: [{ label: 'Start', href: '#/' }, { label: 'Kombiniert' }] }),
+    h('p', { class: 'muted lead' }, 'Rundlauf und Planlauf am selben Bauteil gemeinsam ausrichten. Kippen wirkt auf beides – die App findet den besten Kompromiss und zeigt, ob Fläche und Achse überhaupt rechtwinklig zueinander sind.'),
+    h('div', { class: 'tiles' },
+      tile({ href: '#/kombi/1-1', title: '1 Rundlauf + 1 Planlauf', sub: 'z. B. Bund außen + Planfläche oben', art: ART.combo }),
+      tile({ href: '#/kombi/2-1', title: '2 Rundläufe + 1 Planlauf', sub: 'Achse über 2 Höhen + Planfläche', art: ART.plane(2) }),
+      tile({ href: '#/kombi/4-2', title: 'Mehrere Rund- & Planläufe', sub: 'bis 15 Ebenen + 6 Messkreise', art: ART.plane(5) }),
     ),
   );
 }
