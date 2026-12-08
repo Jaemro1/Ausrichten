@@ -1,0 +1,142 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fitHarmonic, evenAngles, DEG, solveLinear, nelderMead } from '../src/js/core/math.js';
+import { computeRunout } from '../src/js/core/runout.js';
+import { computeFace, slopeFromDial } from '../src/js/core/face.js';
+import { computeSupports, makeSupports } from '../src/js/core/supports.js';
+
+const near = (a, b, tol = 1e-6, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} ${a} != ${b} (tol ${tol})`);
+
+test('solveLinear', () => {
+  const x = solveLinear([[2, 1], [1, 3]], [3, 5]);
+  near(x[0], 0.8); near(x[1], 1.4);
+  assert.equal(solveLinear([[1, 2], [2, 4]], [1, 2]), null);
+});
+
+test('fitHarmonic rekonstruiert Exzentrizität', () => {
+  const pts = evenAngles(8).map((phi) => ({ phi, v: 0.1 + 0.03 * Math.cos((phi - 60) * DEG) }));
+  const f = fitHarmonic(pts);
+  near(f.c, 0.1); near(f.amp, 0.03); near(f.highDeg, 60, 1e-6);
+  near(f.form, 0, 1e-12);
+  assert.ok(f.tirMeasured <= 0.06 + 1e-12);
+});
+
+test('fitHarmonic braucht 3 Winkel', () => {
+  assert.equal(fitHarmonic([{ phi: 0, v: 1 }, { phi: 180, v: 2 }]), null);
+  assert.equal(fitHarmonic([{ phi: 0, v: 1 }, { phi: 360, v: 2 }, { phi: 180, v: 2 }]), null);
+  assert.ok(fitHarmonic([{ phi: 0, v: 1 }, { phi: 90, v: 2 }, { phi: 180, v: 2 }]));
+});
+
+function makePlane(z, s, t, mode = 'aussen', n = 8, form = 0) {
+  const sig = mode === 'innen' ? -1 : 1;
+  const d = { x: s.x + t.x * z, y: s.y + t.y * z };
+  const angles = evenAngles(n);
+  return {
+    z, dia: 400, mode, weight: 1, angles,
+    values: angles.map((phi) => 0.2 + sig * (d.x * Math.cos(phi * DEG) + d.y * Math.sin(phi * DEG)) + form * Math.cos(2 * phi * DEG)),
+  };
+}
+
+test('Rundlauf 1 Ebene: Versatz, Druckstelle', () => {
+  const s = { x: 0.03, y: -0.04 };
+  const r = computeRunout({ planes: [makePlane(100, s, { x: 0, y: 0 })], strategy: 'shift' });
+  assert.ok(r.ok);
+  near(r.s.x, 0.03); near(r.s.y, -0.04); near(r.sAbs, 0.05);
+  near(r.planes[0].tirMeasured, 0.1, 2e-3);
+  near(r.maxTirAfter, 0, 1e-9);
+  near(r.pushAngle, (Math.atan2(-0.04, 0.03) / DEG + 360) % 360);
+});
+
+test('Rundlauf Innenmessung kehrt Vorzeichen um', () => {
+  const s = { x: 0.02, y: 0.01 };
+  const r = computeRunout({ planes: [makePlane(0, s, { x: 0, y: 0 }, 'innen')], strategy: 'shift' });
+  near(r.s.x, 0.02); near(r.s.y, 0.01);
+  near(r.maxTirAfter, 0, 1e-9);
+});
+
+test('Rundlauf Rohr: 12 Ebenen, Schieben + Kippen', () => {
+  const s = { x: 0.05, y: 0.02 }, t = { x: -0.0001, y: 0.00005 };
+  const planes = Array.from({ length: 12 }, (_, i) => makePlane(100 + i * 250, s, t, i % 3 ? 'aussen' : 'innen', 8, 0.003));
+  const r = computeRunout({ planes, strategy: 'shiftTilt', criterion: 'lsq' });
+  near(r.s.x, s.x, 1e-9); near(r.s.y, s.y, 1e-9);
+  near(r.t.x, t.x, 1e-12); near(r.t.y, t.y, 1e-12);
+  near(r.maxTirAfter, 0.006, 1e-6, 'Rest = Formfehler 2*0.003');
+});
+
+test('Rundlauf Minimax nicht schlechter als Gauß', () => {
+  const planes = [makePlane(50, { x: 0.05, y: 0 }, { x: 0, y: 0 }), makePlane(300, { x: 0, y: 0.02 }, { x: 0, y: 0 }), makePlane(600, { x: -0.01, y: 0 }, { x: 0, y: 0 })];
+  planes[1].values[2] += 0.02; // Ausreißer
+  const a = computeRunout({ planes, strategy: 'shift', criterion: 'lsq' });
+  const b = computeRunout({ planes, strategy: 'shift', criterion: 'minimax' });
+  assert.ok(b.maxTirAfter <= a.maxTirAfter + 1e-9, `${b.maxTirAfter} <= ${a.maxTirAfter}`);
+});
+
+test('Rundlauf: nur eine Höhe -> Fallback Schieben', () => {
+  const r = computeRunout({ planes: [makePlane(100, { x: 0.01, y: 0 }, { x: 0, y: 0 })], strategy: 'shiftTilt' });
+  assert.equal(r.strategy, 'shift');
+  assert.equal(r.notes.length, 1);
+});
+
+test('Auflagepunkte: Physik – Unterlegen hebt Neigung auf', () => {
+  // Achse neigt sich Richtung 0° (t.x>0). Auflage auf Seite 0° anheben.
+  const t = { x: 0.0002, y: 0 };
+  const sup = computeSupports(makeSupports('4'), t, { defaultRadius: 200, mode: 'shim' });
+  const a = sup.items.find((i) => i.angle === 0), c = sup.items.find((i) => i.angle === 180);
+  near(a.dh, 0.08, 1e-9); near(c.dh, 0, 1e-12);
+  assert.ok(sup.items.every((i) => i.dh >= -1e-12));
+  // Neue Auflageebene hat Steigung t -> Achse kippt um -t
+  near(sup.achieved.x, t.x);
+});
+
+test('Auflagepunkte: fester Punkt bleibt 0, zwei feste -> nur Queranteil', () => {
+  const g = { x: 0.0001, y: 0.0001 };
+  const s1 = computeSupports(makeSupports('2+1'), g, { defaultRadius: 100 });
+  near(s1.items[2].dh, 0);
+  const s2 = computeSupports(makeSupports('2+2'), { x: 0.0001, y: 0 }, { defaultRadius: 100 });
+  // feste Punkte bei 180° und 270° -> Achse Richtung (1,1)/sqrt2 ... Queranteil
+  assert.equal(s2.status, 'partial');
+  near(s2.items[2].dh, 0); near(s2.items[3].dh, 0);
+  const s3 = computeSupports(makeSupports('3').map((p) => ({ ...p, adjustable: false })), g, {});
+  assert.equal(s3.status, 'blocked');
+});
+
+test('Auflagepunkte: Schraubensteigung', () => {
+  const s = computeSupports(makeSupports('3'), { x: 0.0005, y: 0 }, { defaultRadius: 100, pitch: 2 });
+  const a = s.items[0];
+  near(a.turns, a.dh / 2);
+  near(a.turnDeg, (a.dh / 2) * 360);
+});
+
+function makeRing(dia, g, side = 'oben', c = 0, n = 8) {
+  const R = dia / 2, sig = side === 'unten' ? -1 : 1;
+  const angles = evenAngles(n);
+  return { dia, side, weight: 1, angles, values: angles.map((phi) => sig * (c + R * (g.x * Math.cos(phi * DEG) + g.y * Math.sin(phi * DEG)))) };
+}
+
+test('Planlauf 1 Ring', () => {
+  const g = { x: 0.0001, y: -0.0001 };
+  const r = computeFace({ rings: [makeRing(500, g)], supports: { list: makeSupports('3'), mode: 'shim' } });
+  assert.ok(r.ok);
+  near(r.g.x, g.x, 1e-12); near(r.g.y, g.y, 1e-12);
+  near(r.highAngle, 315, 1e-6);
+  near(r.maxTirAfter, 0, 1e-9);
+  // Unterlegen auf der tiefen Seite (135°): Steigung der Auflageebene = -g
+  near(r.supports.achieved.x, -g.x, 1e-12);
+});
+
+test('Planlauf 2 Ringe auf verschiedenen Höhen + unten gemessen', () => {
+  const g = { x: 0.00003, y: 0.00008 };
+  const r = computeFace({ rings: [makeRing(300, g, 'oben', 0.5), makeRing(900, g, 'unten', -0.3, 12)] });
+  near(r.g.x, g.x, 1e-12); near(r.g.y, g.y, 1e-12);
+  near(r.maxTirAfter, 0, 1e-9);
+});
+
+test('Neigung aus Messuhrdifferenz', () => {
+  const g = slopeFromDial({ diff: 0.1, distance: 1000, angle: 90 });
+  near(g.x, 0, 1e-12); near(g.y, 0.0001);
+});
+
+test('nelderMead findet Minimum', () => {
+  const r = nelderMead((x) => (x[0] - 1) ** 2 + Math.abs(x[1] + 2), [0, 0], 0.5);
+  near(r.x[0], 1, 1e-3); near(r.x[1], -2, 1e-3);
+});

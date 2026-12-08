@@ -1,0 +1,546 @@
+// 3D-Ansicht: Planscheibe, Auflagepunkte, Bauteil mit überhöhter Abweichung, Best-Fit-Achse/-Ebene,
+// animierte Korrektur (lambda 0 = Ist-Zustand, 1 = nach Korrektur).
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
+import { DEG } from '../core/math.js';
+import { mm, deg } from '../core/format.js';
+import { vecToScreen, screenDir } from './orient.js';
+
+const COL = {
+  meas: 0xff8a00,
+  fit: 0x22d3ee,
+  after: 0x22c55e,
+  table: 0x2b323c,
+  slot: 0x151a20,
+  support: 0x8b95a3,
+  fixed: 0x5b6573,
+  shim: 0xfacc15,
+  shimNeg: 0xef4444,
+  part: 0x9fb3c8,
+};
+
+export function niceFactor(x) {
+  if (!(x > 0) || !Number.isFinite(x)) return 1000;
+  const p = 10 ** Math.floor(Math.log10(x));
+  const f = x / p;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+}
+
+export function createScene3D(container) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  container.appendChild(renderer.domElement);
+  const labelRenderer = new CSS2DRenderer();
+  labelRenderer.domElement.className = 'labels3d';
+  container.appendChild(labelRenderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0d1117);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 200);
+  camera.position.set(4.2, 3.4, 5.2);
+  const controls = new OrbitControls(camera, labelRenderer.domElement);
+  controls.enableDamping = false;
+  controls.target.set(0, 0.8, 0);
+  controls.addEventListener('change', () => render());
+
+  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x20242a, 1.1));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.6);
+  dl.position.set(4, 8, 5);
+  scene.add(dl);
+  const dl2 = new THREE.DirectionalLight(0x88aaff, 0.5);
+  dl2.position.set(-5, 3, -4);
+  scene.add(dl2);
+
+  let content = new THREE.Group();
+  scene.add(content);
+
+  const state = { model: null, factor: 'auto', lambda: 0, labels: true, usedFactor: 1, U: 1, center: 0.8 };
+
+  function resize() {
+    const w = container.clientWidth || 600, hgt = container.clientHeight || 420;
+    renderer.setSize(w, hgt, false);
+    renderer.domElement.style.width = w + 'px';
+    renderer.domElement.style.height = hgt + 'px';
+    labelRenderer.setSize(w, hgt);
+    camera.aspect = w / hgt;
+    camera.updateProjectionMatrix();
+    render();
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(container);
+
+  function render() {
+    renderer.render(scene, camera);
+    labelRenderer.render(scene, camera);
+  }
+
+  function disposeGroup(g) {
+    g.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+      if (o.isCSS2DObject && o.element.parentNode) o.element.parentNode.removeChild(o.element);
+    });
+    scene.remove(g);
+  }
+
+  // Bauteil-Koordinaten (mm) -> Welt
+  const W = (x, y, z) => {
+    const q = vecToScreen(x, y);
+    return new THREE.Vector3(q.x * state.U, z * state.U, q.y * state.U);
+  };
+
+  function label(text, pos, cls = '') {
+    if (!state.labels) return null;
+    const el = document.createElement('div');
+    el.className = 'l3d ' + cls;
+    el.textContent = text;
+    const o = new CSS2DObject(el);
+    o.position.copy(pos);
+    content.add(o);
+    return o;
+  }
+
+  function lineOf(points, color, { dashed = false, opacity = 1 } = {}) {
+    const geo = new THREE.BufferGeometry().setFromPoints(points);
+    const mat = dashed
+      ? new THREE.LineDashedMaterial({ color, dashSize: 0.06, gapSize: 0.04, transparent: opacity < 1, opacity })
+      : new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity });
+    const l = new THREE.Line(geo, mat);
+    if (dashed) l.computeLineDistances();
+    content.add(l);
+    return l;
+  }
+
+  function tubeOf(points, color, radius, closed = false, emissive = 0.35) {
+    if (points.length < 2) return null;
+    const curve = new THREE.CatmullRomCurve3(points, closed, 'catmullrom', 0.0);
+    const geo = new THREE.TubeGeometry(curve, Math.max(16, points.length * 6), radius, 8, closed);
+    const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: emissive, roughness: 0.4 });
+    const m = new THREE.Mesh(geo, mat);
+    content.add(m);
+    return m;
+  }
+
+  function sphere(pos, color, r) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.4 }));
+    m.position.copy(pos);
+    content.add(m);
+    return m;
+  }
+
+  function addTable(Rt, maxDim) {
+    const U = state.U;
+    const th = maxDim * 0.05;
+    const table = new THREE.Mesh(
+      new THREE.CylinderGeometry(Rt * U, Rt * U * 1.01, th * U, 96),
+      new THREE.MeshStandardMaterial({ color: COL.table, metalness: 0.6, roughness: 0.45 }),
+    );
+    table.position.y = -th * U / 2;
+    content.add(table);
+    // T-Nuten
+    for (let i = 0; i < 8; i++) {
+      const a = i * 45;
+      const len = Rt * 0.78;
+      const slot = new THREE.Mesh(
+        new THREE.BoxGeometry(maxDim * 0.022 * U, 0.004, len * U),
+        new THREE.MeshStandardMaterial({ color: COL.slot, roughness: 0.9 }),
+      );
+      const mid = W(Math.cos(a * DEG) * (Rt * 0.2 + len / 2), Math.sin(a * DEG) * (Rt * 0.2 + len / 2), 0);
+      slot.position.set(mid.x, 0.002, mid.z);
+      const d = screenDir(a);
+      slot.rotation.y = Math.atan2(d.x, d.y);
+      content.add(slot);
+    }
+    // Winkelmarken
+    for (let a = 0; a < 360; a += 15) {
+      const major = a % 90 === 0;
+      const p1 = W(Math.cos(a * DEG) * Rt * (major ? 0.9 : 0.95), Math.sin(a * DEG) * Rt * (major ? 0.9 : 0.95), 0.5);
+      const p2 = W(Math.cos(a * DEG) * Rt, Math.sin(a * DEG) * Rt, 0.5);
+      lineOf([p1, p2], major ? 0xffffff : 0x8090a0, { opacity: major ? 0.9 : 0.5 });
+      if (major) label(`${a}°`, W(Math.cos(a * DEG) * Rt * 1.08, Math.sin(a * DEG) * Rt * 1.08, 0), 'l3d-angle');
+    }
+  }
+
+  function addSupports(sup, getBottom, F, hb, maxDim) {
+    if (!sup) return;
+    const U = state.U, lam = state.lambda;
+    const bw = maxDim * 0.06;
+    for (const it of sup.items) {
+      const p = W(it.x, it.y, 0);
+      const block = new THREE.Mesh(
+        new THREE.BoxGeometry(bw * U, hb * U, bw * U),
+        new THREE.MeshStandardMaterial({ color: it.adjustable ? COL.support : COL.fixed, metalness: 0.5, roughness: 0.5 }),
+      );
+      block.position.set(p.x, (hb * U) / 2, p.z);
+      content.add(block);
+      const sh = lam * F * it.dh;
+      if (Math.abs(sh) > 1e-9) {
+        const hgt = Math.abs(sh);
+        const shim = new THREE.Mesh(
+          new THREE.BoxGeometry(bw * U * 0.92, hgt * U, bw * U * 0.92),
+          new THREE.MeshStandardMaterial({ color: sh > 0 ? COL.shim : COL.shimNeg, emissive: sh > 0 ? COL.shim : COL.shimNeg, emissiveIntensity: 0.25, transparent: sh < 0, opacity: 0.6 }),
+        );
+        shim.position.set(p.x, sh > 0 ? (hb + hgt / 2) * U : (hb - hgt / 2) * U, p.z);
+        content.add(shim);
+      }
+      const txt = it.adjustable ? `${it.label} ${mm(it.dh, { sign: true })}` : `${it.label} fest`;
+      label(txt, new THREE.Vector3(p.x, (hb + Math.max(0, sh)) * U + 0.12, p.z), it.dh > 0 ? 'l3d-shim' : it.dh < 0 ? 'l3d-neg' : 'l3d-sup');
+    }
+  }
+
+  // ---------------------------------------------------------------- Rundlauf
+  function buildRunout(m) {
+    const planes = m.planes.filter((p) => p.valid);
+    if (!planes.length) return;
+    const dias = planes.map((p) => (p.dia > 0 ? p.dia : null)).filter(Boolean);
+    const defDia = dias.length ? Math.max(...dias) : Math.max(300, (m.zTop || 300) * 0.5);
+    const zMaxPlane = Math.max(...planes.map((p) => p.z));
+    const H = Math.max(zMaxPlane * 1.08 + defDia * 0.05, defDia * 0.35, 50);
+    const supR = m.supports ? Math.max(...m.supports.items.map((i) => i.R)) : 0;
+    const maxDim = Math.max(defDia, H, supR * 2);
+    state.U = 3.2 / maxDim;
+    const U = state.U;
+    // Überhöhung
+    const zTopP = H;
+    const devs = planes.flatMap((p) => [Math.hypot(p.d.x, p.d.y), p.form]).concat([Math.hypot(m.s.x + m.t.x * zTopP, m.s.y + m.t.y * zTopP)]);
+    const maxDev = Math.max(1e-4, ...devs);
+    const F = state.factor === 'auto' ? niceFactor((0.07 * maxDim) / maxDev) : state.factor;
+    state.usedFactor = F;
+    const lam = state.lambda;
+    const hb = maxDim * 0.045;
+    const Rt = Math.max(defDia * 0.75, supR * 1.25);
+    addTable(Rt, maxDim);
+
+    const sorted = [...planes].sort((a, b) => a.z - b.z);
+    const lineAt = (z) => ({ x: m.s.x + m.t.x * z, y: m.s.y + m.t.y * z });
+    const interp = (z, get) => {
+      if (z <= sorted[0].z) return get(sorted[0]);
+      if (z >= sorted[sorted.length - 1].z) return get(sorted[sorted.length - 1]);
+      for (let i = 0; i < sorted.length - 1; i++) {
+        const a = sorted[i], b = sorted[i + 1];
+        if (z >= a.z && z <= b.z) {
+          const f = b.z === a.z ? 0 : (z - a.z) / (b.z - a.z);
+          const va = get(a), vb = get(b);
+          return typeof va === 'number' ? va + f * (vb - va) : { x: va.x + f * (vb.x - va.x), y: va.y + f * (vb.y - va.y) };
+        }
+      }
+      return get(sorted[0]);
+    };
+    // Formabweichung je Ebene als periodische Funktion
+    const formFn = (p) => {
+      const rs = [...p.fit.residuals].sort((a, b) => a.phi - b.phi);
+      return (phi) => {
+        if (rs.length < 2) return 0;
+        const a = ((phi % 360) + 360) % 360;
+        for (let i = 0; i < rs.length; i++) {
+          const r1 = rs[i], r2 = rs[(i + 1) % rs.length];
+          const a1 = r1.phi, a2 = i + 1 < rs.length ? r2.phi : r2.phi + 360;
+          const aa = a < a1 && i === rs.length - 1 ? a + 360 : a;
+          if (aa >= a1 && aa <= a2) return r1.r + ((aa - a1) / (a2 - a1)) * (r2.r - r1.r);
+        }
+        const last = rs[rs.length - 1], first = rs[0];
+        const a2 = first.phi + 360, aa = a < first.phi ? a + 360 : a;
+        return last.r + ((aa - last.phi) / (a2 - last.phi)) * (first.r - last.r);
+      };
+    };
+    sorted.forEach((p) => (p._form = formFn(p)));
+    const radiusAt = (z) => interp(z, (p) => (p.dia > 0 ? p.dia / 2 : defDia / 2));
+    const residAt = (z) => interp(z, (p) => ({ x: p.d.x - lineAt(p.z).x, y: p.d.y - lineAt(p.z).y }));
+    // Mittelpunkt (mm, bereits überhöht) in Höhe z
+    const centerAt = (z) => {
+      const L = lineAt(z), r = residAt(z);
+      return { x: F * ((1 - lam) * L.x + r.x), y: F * ((1 - lam) * L.y + r.y) };
+    };
+    const sup = m.supports;
+    const lift = (x, y) => (sup ? lam * F * (sup.plane.a + sup.plane.gx * x + sup.plane.gy * y) : 0);
+    const lift0 = sup ? lam * F * sup.plane.a : 0;
+
+    // Mantelfläche
+    const nA = 72;
+    const zs = new Set();
+    const nz = 36;
+    for (let i = 0; i <= nz; i++) zs.add((H * i) / nz);
+    sorted.forEach((p) => zs.add(p.z));
+    const zList = [...zs].sort((a, b) => a - b);
+    const formAt = (z, phi) => interp(z, (p) => p._form(phi));
+    const pos = [];
+    for (const z of zList) {
+      const c = centerAt(z), R = radiusAt(z);
+      for (let i = 0; i <= nA; i++) {
+        const phi = (360 * i) / nA;
+        const rr = R + F * formAt(z, phi) * (z >= sorted[0].z - 1e-9 && z <= sorted[sorted.length - 1].z + 1e-9 ? 1 : 1);
+        const x = c.x + rr * Math.cos(phi * DEG), y = c.y + rr * Math.sin(phi * DEG);
+        const v = W(x, y, z + hb + lift(x, y));
+        pos.push(v.x, v.y, v.z);
+      }
+    }
+    const idx = [];
+    for (let j = 0; j < zList.length - 1; j++)
+      for (let i = 0; i < nA; i++) {
+        const a = j * (nA + 1) + i, b = a + 1, c2 = a + nA + 1, d = c2 + 1;
+        idx.push(a, c2, b, b, c2, d);
+      }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const shell = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: COL.part, metalness: 0.55, roughness: 0.35, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }));
+    content.add(shell);
+    // Kanten unten/oben
+    for (const z of [0, H]) {
+      const c = centerAt(z), R = radiusAt(z);
+      const pts = [];
+      for (let i = 0; i <= nA; i++) {
+        const phi = (360 * i) / nA;
+        const x = c.x + R * Math.cos(phi * DEG), y = c.y + R * Math.sin(phi * DEG);
+        pts.push(W(x, y, z + hb + lift(x, y)));
+      }
+      lineOf(pts, 0xc8d4e0, { opacity: 0.7 });
+    }
+
+    // Tischachse
+    lineOf([W(0, 0, 0), W(0, 0, H * 1.18 + hb)], 0xffffff, { dashed: true, opacity: 0.8 });
+    label('Tischachse', W(0, 0, H * 1.2 + hb), 'l3d-axis');
+    // Best-Fit-Achse
+    const bf = (z) => { const L = lineAt(z); return W(F * (1 - lam) * L.x, F * (1 - lam) * L.y, z + hb + lift0); };
+    tubeOf([bf(-H * 0.02), bf(H * 1.12)], COL.fit, 0.012);
+    label(lam > 0.99 ? 'Achse ausgerichtet' : 'Best-Fit-Achse', bf(H * 1.14), 'l3d-fit');
+    // Ist-Achse durch Messebenen
+    const axisPts = sorted.map((p) => { const c = centerAt(p.z); return W(c.x, c.y, p.z + hb + lift(c.x, c.y)); });
+    if (axisPts.length > 1) tubeOf(axisPts, COL.meas, 0.007, false, 0.5);
+
+    // Messebenen
+    const ringR = Math.max(0.006, 0.0045 * maxDim * U);
+    sorted.forEach((p) => {
+      const c = centerAt(p.z), R = p.dia > 0 ? p.dia / 2 : defDia / 2;
+      const pts = [];
+      for (let i = 0; i < 96; i++) {
+        const phi = (360 * i) / 96;
+        const rr = R + F * p._form(phi);
+        const x = c.x + rr * Math.cos(phi * DEG), y = c.y + rr * Math.sin(phi * DEG);
+        pts.push(W(x, y, p.z + hb + lift(x, y)));
+      }
+      const col = lam > 0.99 ? COL.after : COL.meas;
+      tubeOf(pts, col, ringR, true);
+      sphere(W(c.x, c.y, p.z + hb + lift(c.x, c.y)), col, ringR * 2.2);
+      for (const q of p.points) {
+        const rr = R + F * p._form(q.phi);
+        const x = c.x + rr * Math.cos(q.phi * DEG), y = c.y + rr * Math.sin(q.phi * DEG);
+        sphere(W(x, y, p.z + hb + lift(x, y)), 0xffffff, ringR * 1.5);
+      }
+      const ecc = lam > 0.99 ? p.eccAfter : Math.hypot(p.d.x, p.d.y) * (1 - lam) + p.eccAfter * lam;
+      const tir = lam > 0.99 ? p.tirAfter : p.tirMeasured;
+      const lp = W(c.x + (R + F * 0.0) * 1.08, c.y, p.z + hb);
+      label(`${p.name.replace('Ebene ', 'E')}  RL ${mm(tir)}  e ${mm(ecc)}`, lp, lam > 0.99 ? 'l3d-after' : 'l3d-meas');
+    });
+
+    // Druckpfeil (Schieben)
+    if (m.sAbs > 0 && lam < 0.02) {
+      const R0 = radiusAt(0);
+      const d = { x: Math.cos(m.pushAngle * DEG), y: Math.sin(m.pushAngle * DEG) };
+      const from = W(d.x * (R0 + maxDim * 0.28), d.y * (R0 + maxDim * 0.28), hb + H * 0.06);
+      const to = W(d.x * (R0 + maxDim * 0.05), d.y * (R0 + maxDim * 0.05), hb + H * 0.06);
+      const dir = to.clone().sub(from);
+      const arr = new THREE.ArrowHelper(dir.clone().normalize(), from, dir.length(), COL.after, 0.16, 0.09);
+      content.add(arr);
+      label(`hier drücken ${mm(m.sAbs)} mm`, from, 'l3d-after');
+    }
+    // Neigungspfeil oben
+    if (m.tAbs > 0 && lam < 0.02 && m.strategy !== 'shift') {
+      const top = centerAt(H);
+      const dd = { x: Math.cos(m.tAngle * DEG), y: Math.sin(m.tAngle * DEG) };
+      const from = W(top.x, top.y, H + hb);
+      const to = W(top.x + dd.x * maxDim * 0.18, top.y + dd.y * maxDim * 0.18, H + hb);
+      const dir = to.clone().sub(from);
+      content.add(new THREE.ArrowHelper(dir.clone().normalize(), from, dir.length(), COL.meas, 0.12, 0.07));
+      label(`neigt nach ${deg(m.tAngle)}`, to, 'l3d-meas');
+    }
+
+    addSupports(sup, null, F, hb, maxDim);
+    state.center = ((H * 0.5 + hb) * U);
+  }
+
+  // ---------------------------------------------------------------- Planlauf
+  function buildFace(m) {
+    const rings = m.rings.filter((r) => r.valid && r.R && r.after);
+    if (!rings.length) return;
+    const maxR = Math.max(...rings.map((r) => r.R));
+    const D = m.partDia > 0 ? m.partDia : maxR * 2 * 1.08;
+    const Hp = m.partH > 0 ? m.partH : D * 0.22;
+    const supR = m.supports ? Math.max(...m.supports.items.map((i) => i.R)) : 0;
+    const maxDim = Math.max(D, supR * 2, Hp);
+    state.U = 3.4 / maxDim;
+    const U = state.U;
+    const forms = rings.map((r) => Math.max(...r.after.map((q) => Math.abs(q.v - (r.after.reduce((a, b) => a + b.v, 0) / r.after.length)))));
+    const maxDev = Math.max(1e-4, m.gAbs * D, ...forms);
+    const F = state.factor === 'auto' ? niceFactor((0.06 * maxDim) / maxDev) : state.factor;
+    state.usedFactor = F;
+    const lam = state.lambda;
+    const hb = maxDim * 0.045;
+    const Rt = Math.max(D * 0.68, supR * 1.25);
+    addTable(Rt, maxDim);
+    const g = m.g;
+    const sup = m.supports;
+    const adjPts = sup ? sup.items : [];
+    const m0 = adjPts.length ? Math.min(...adjPts.map((it) => g.x * it.x + g.y * it.y)) : -m.gAbs * D / 2;
+    const a = sup ? sup.plane.a : 0;
+    const bottom = (x, y) => hb + F * ((1 - lam) * (g.x * x + g.y * y) + lam * a - m0);
+
+    // Bauteil-Zylinder (verkippt durch Scherung)
+    const nA = 96;
+    const cyl = new THREE.CylinderGeometry(D / 2, D / 2, Hp, nA, 1, false);
+    const P = cyl.attributes.position;
+    for (let i = 0; i < P.count; i++) {
+      const lx = P.getX(i), ly = P.getY(i), lz = P.getZ(i);
+      // lokale Zylinder-Koordinaten -> Bauteilsystem: Winkel aus (lx, lz)
+      const r = Math.hypot(lx, lz);
+      const phi = Math.atan2(-lz, lx) / DEG;
+      const x = r * Math.cos(phi * DEG), y = r * Math.sin(phi * DEG);
+      const v = W(x, y, bottom(x, y) + (ly + Hp / 2));
+      P.setXYZ(i, v.x, v.y, v.z);
+    }
+    cyl.computeVertexNormals();
+    content.add(new THREE.Mesh(cyl, new THREE.MeshStandardMaterial({ color: COL.part, metalness: 0.55, roughness: 0.38, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })));
+
+    // Bezugsebene (waagerecht durch Flächenmitte)
+    const cTop = bottom(0, 0) + Hp;
+    const refGeo = new THREE.RingGeometry(0, D * 0.62 * U, 64, 1);
+    const ref = new THREE.Mesh(refGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+    ref.rotation.x = -Math.PI / 2;
+    ref.position.y = cTop * U + 0.002;
+    content.add(ref);
+    const refEdge = [];
+    for (let i = 0; i <= 96; i++) { const ph = (360 * i) / 96; refEdge.push(W(D * 0.62 * Math.cos(ph * DEG), D * 0.62 * Math.sin(ph * DEG), cTop)); }
+    lineOf(refEdge, 0xffffff, { dashed: true, opacity: 0.6 });
+    label('waagerecht', W(D * 0.62, 0, cTop), 'l3d-axis');
+
+    // Best-Fit-Ebene = Oberfläche
+    const fitPts = [];
+    for (let i = 0; i <= 96; i++) { const ph = (360 * i) / 96; const x = D * 0.55 * Math.cos(ph * DEG), y = D * 0.55 * Math.sin(ph * DEG); fitPts.push(W(x, y, bottom(x, y) + Hp)); }
+    tubeOf(fitPts, COL.fit, 0.006, true, 0.4);
+
+    // Messringe
+    const ringR = Math.max(0.006, 0.0045 * maxDim * U);
+    rings.forEach((r) => {
+      const fit = (phi) => r.sigma * r.fit.fitted(phi); // nur für Form
+      const resid = r.points.map((p) => ({ phi: p.phi, r: r.sigma * p.v - r.c - r.R * (g.x * Math.cos(p.phi * DEG) + g.y * Math.sin(p.phi * DEG)) }));
+      const zFace = Number.isFinite(r.z) && r.z > 0 ? Math.min(r.z, Hp) : Hp;
+      const rs = [...resid].sort((x, y) => x.phi - y.phi);
+      const formAt = (phi) => {
+        if (rs.length < 2) return 0;
+        const aa = ((phi % 360) + 360) % 360;
+        for (let i = 0; i < rs.length; i++) {
+          const r1 = rs[i], r2 = rs[(i + 1) % rs.length];
+          let a1 = r1.phi, a2 = r2.phi, x = aa;
+          if (a2 <= a1) a2 += 360;
+          if (x < a1) x += 360;
+          if (x >= a1 && x <= a2) return r1.r + ((x - a1) / (a2 - a1)) * (r2.r - r1.r);
+        }
+        return 0;
+      };
+      void fit;
+      const pts = [];
+      for (let i = 0; i < 96; i++) {
+        const ph = (360 * i) / 96;
+        const x = r.R * Math.cos(ph * DEG), y = r.R * Math.sin(ph * DEG);
+        pts.push(W(x, y, bottom(x, y) + zFace + F * formAt(ph) + 0.002 / U));
+      }
+      const col = lam > 0.99 ? COL.after : COL.meas;
+      tubeOf(pts, col, ringR, true);
+      for (const p of r.points) {
+        const x = r.R * Math.cos(p.phi * DEG), y = r.R * Math.sin(p.phi * DEG);
+        sphere(W(x, y, bottom(x, y) + zFace + F * formAt(p.phi)), 0xffffff, ringR * 1.6);
+      }
+      const la = (200 + r.idx * 40) * DEG, lx = r.R * Math.cos(la), ly = r.R * Math.sin(la);
+      label(`${r.name}  Ø${Math.round(r.R * 2)}  PL ${mm(lam > 0.99 ? r.tirAfter : r.tirBefore)}`, W(lx, ly, bottom(lx, ly) + zFace), lam > 0.99 ? 'l3d-after' : 'l3d-meas');
+    });
+
+    // Hoch-/Tiefpunkt
+    if (lam < 0.98 && m.gAbs > 0) {
+      const hx = Math.cos(m.highAngle * DEG) * D / 2, hy = Math.sin(m.highAngle * DEG) * D / 2;
+      label(`HOCH ${deg(m.highAngle)}`, W(hx * 1.12, hy * 1.12, bottom(hx, hy) + Hp), 'l3d-meas');
+      label(`tief ${deg(m.lowAngle)}`, W(-hx * 1.12, -hy * 1.12, bottom(-hx, -hy) + Hp), 'l3d-axis');
+    }
+    // Normalen
+    const c0 = W(0, 0, cTop);
+    const nLen = Hp * 1.4;
+    lineOf([c0, W(0, 0, cTop + nLen)], 0xffffff, { dashed: true, opacity: 0.7 });
+    const nrm = { x: -F * (1 - lam) * g.x, y: -F * (1 - lam) * g.y };
+    const nl = Math.hypot(nrm.x, nrm.y, 1);
+    tubeOf([c0, W((nrm.x / nl) * nLen, (nrm.y / nl) * nLen, cTop + nLen / nl)], COL.fit, 0.01);
+    label(lam > 0.99 ? 'ausgerichtet' : 'Flächennormale', W((nrm.x / nl) * nLen, (nrm.y / nl) * nLen, cTop + nLen / nl + Hp * 0.1), 'l3d-fit');
+
+    addSupports(sup, bottom, F, hb, maxDim);
+    state.center = (hb + Hp * 0.5) * U;
+  }
+
+  function rebuild() {
+    disposeGroup(content);
+    content = new THREE.Group();
+    scene.add(content);
+    if (state.model) {
+      if (state.model.type === 'runout') buildRunout(state.model);
+      else buildFace(state.model);
+    }
+    render();
+  }
+
+  let anim = null;
+  const api = {
+    setModel(model, { keepView = true } = {}) {
+      const first = !state.model || state.model.type !== model.type;
+      state.model = model;
+      rebuild();
+      if (first || !keepView) api.view('iso');
+    },
+    setFactor(f) { state.factor = f; rebuild(); },
+    getFactor: () => state.usedFactor,
+    setLambda(l) { state.lambda = l; rebuild(); },
+    getLambda: () => state.lambda,
+    setLabels(on) { state.labels = on; rebuild(); },
+    play(onFrame) {
+      cancelAnimationFrame(anim);
+      const from = state.lambda > 0.5 ? 1 : 0, to = 1 - from, t0 = performance.now(), dur = 1800;
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / dur);
+        const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+        state.lambda = from + (to - from) * e;
+        rebuild();
+        onFrame && onFrame(state.lambda);
+        if (k < 1) anim = requestAnimationFrame(step);
+      };
+      anim = requestAnimationFrame(step);
+    },
+    view(name) {
+      const c = state.center || 0.8;
+      const d = 6.3;
+      const pos = {
+        iso: [d * 0.55, c + d * 0.42, d * 0.68],
+        front: [0, c + 0.25, d * 0.95],
+        side: [d * 0.95, c + 0.25, 0],
+        top: [0.0001, c + d * 1.05, 0.0001],
+      }[name] || [d * 0.55, c + d * 0.42, d * 0.68];
+      camera.position.set(...pos);
+      controls.target.set(0, c, 0);
+      controls.update();
+      render();
+    },
+    snapshot() {
+      render();
+      return renderer.domElement.toDataURL('image/png');
+    },
+    resize,
+    dispose() {
+      cancelAnimationFrame(anim);
+      ro.disconnect();
+      disposeGroup(content);
+      controls.dispose();
+      renderer.dispose();
+      container.innerHTML = '';
+    },
+  };
+  resize();
+  return api;
+}
