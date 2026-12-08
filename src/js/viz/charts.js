@@ -25,7 +25,7 @@ function arrow(x1, y1, x2, y2, cls) {
 
 /**
  * Polardiagramm
- * o: { points:[{phi,v}], fitted(phi)?, after:[{phi,v}]?, high, low?, push?, pushLabel?, title, kind:'runout'|'face' }
+ * o: { points:[{phi,v}], fitted(phi)?, after:[{phi,v}]?, high, low?, jaws? (Ergebnis computeJaws), title, kind:'runout'|'face' }
  */
 export function polarChart(o) {
   const W = 400, C = W / 2, R0 = 96;
@@ -49,7 +49,7 @@ export function polarChart(o) {
     if (r > 8 && r < outer + 4) g.appendChild(s('circle', { cx: C, cy: C, r, class: i === 0 ? 'base' : '' }));
   }
   for (let a = 0; a < 360; a += 30) {
-    const p1 = P(a, 14), p2 = P(a, outer + 4), pl = P(a, outer + 20);
+    const p1 = P(a, 14), p2 = P(a, outer + 4), pl = P(a, outer + 31);
     g.appendChild(s('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y }));
     g.appendChild(s('text', { x: pl.x, y: pl.y + 4, class: 'lbl' }, `${a}°`));
   }
@@ -77,10 +77,22 @@ export function polarChart(o) {
     const t = P(o.high, R0 * 0.42);
     svg.appendChild(s('text', { x: t.x, y: t.y + 4, class: 'hi-lbl halo' }, 'HOCH'));
   }
-  if (Number.isFinite(o.push)) {
-    const from = P(o.push, C - 6), to = P(o.push, outer - 2);
-    svg.appendChild(arrow(from.x, from.y, to.x, to.y, 'push-arrow'));
-    if (o.pushLabel) svg.appendChild(s('text', { x: W - 8, y: W - 8, class: 'push-lbl end' }, `➜ ${o.pushLabel}`));
+  if (o.jaws) {
+    // 4 Backen am Umfang; zustellen = grüner Pfeil zur Mitte, lösen = rot
+    for (const j of o.jaws.jaws) {
+      const d = screenDir(j.angle);
+      const cxj = C + d.x * (outer + 6), cyj = C + d.y * (outer + 6);
+      const rot = (Math.atan2(d.y, d.x) * 180) / Math.PI;
+      svg.appendChild(s('rect', { x: -7, y: -11, width: 14, height: 22, rx: 2, transform: `translate(${cxj.toFixed(1)},${cyj.toFixed(1)}) rotate(${rot.toFixed(1)})`, class: 'jaw ' + j.action }));
+      if (j.action === 'push') {
+        const from = P(j.angle, outer - 6), to = P(j.angle, outer - 40);
+        svg.appendChild(arrow(from.x, from.y, to.x, to.y, 'push-arrow'));
+      }
+      if (j.action !== 'none') {
+        const t = P(j.angle + (o.jawLabelShift ?? 9), outer - 22);
+        svg.appendChild(s('text', { x: t.x, y: t.y + 4, class: j.action === 'push' ? 'push-lbl halo' : 'rel-lbl halo' }, `${j.action === 'push' ? '' : 'lösen '}${mm(j.amount)}`));
+      }
+    }
   }
   svg.appendChild(s('circle', { cx: C, cy: C, r: 3, class: 'center' }));
   svg.appendChild(s('text', { x: 8, y: W - 8, class: 'scale-lbl' }, `Raster ${mm(step, { decimals: 3, trim: true })} mm`));

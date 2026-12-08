@@ -342,16 +342,34 @@ export function createScene3D(container) {
       label(`${p.name.replace('Ebene ', 'E')}  RL ${mm(tir)}  e ${mm(ecc)}`, lp, lam > 0.99 ? 'l3d-after' : 'l3d-meas');
     });
 
-    // Druckpfeil (Schieben)
-    if (m.sAbs > 0 && lam < 0.02) {
+    // Backen (Schieben) – 4 Stück, aktive Backen bewegen sich in der Animation mit
+    if (m.jaws) {
       const R0 = radiusAt(0);
-      const d = { x: Math.cos(m.pushAngle * DEG), y: Math.sin(m.pushAngle * DEG) };
-      const from = W(d.x * (R0 + maxDim * 0.28), d.y * (R0 + maxDim * 0.28), hb + H * 0.06);
-      const to = W(d.x * (R0 + maxDim * 0.05), d.y * (R0 + maxDim * 0.05), hb + H * 0.06);
-      const dir = to.clone().sub(from);
-      const arr = new THREE.ArrowHelper(dir.clone().normalize(), from, dir.length(), COL.after, 0.16, 0.09);
-      content.add(arr);
-      label(`hier drücken ${mm(m.sAbs)} mm`, from, 'l3d-after');
+      const jw = maxDim * 0.06, jd = maxDim * 0.045, jh = Math.min(H * 0.25, maxDim * 0.07);
+      for (const j of m.jaws.jaws) {
+        const d = { x: Math.cos(j.angle * DEG), y: Math.sin(j.angle * DEG) };
+        const travel = j.action === 'push' ? -lam * F * j.amount : j.action === 'release' ? lam * F * j.amount : 0;
+        const r = R0 + jd * 0.5 + maxDim * 0.012 + travel;
+        const pos = W(d.x * r, d.y * r, hb + jh / 2);
+        const col = j.action === 'push' ? COL.after : j.action === 'release' ? COL.shimNeg : COL.support;
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(jw * U, jh * U, jd * U),
+          new THREE.MeshStandardMaterial({ color: col, metalness: 0.5, roughness: 0.45, emissive: j.action === 'none' ? 0x000000 : col, emissiveIntensity: 0.15 }),
+        );
+        box.position.copy(pos);
+        const sd = screenDir(j.angle);
+        box.rotation.y = Math.atan2(sd.x, sd.y);
+        content.add(box);
+        if (j.action === 'push' && lam < 0.02) {
+          const from = W(d.x * (r + maxDim * 0.2), d.y * (r + maxDim * 0.2), hb + jh / 2);
+          const to = W(d.x * (r + jd * 0.6), d.y * (r + jd * 0.6), hb + jh / 2);
+          const dir = to.clone().sub(from);
+          content.add(new THREE.ArrowHelper(dir.clone().normalize(), from, dir.length(), COL.after, 0.14, 0.08));
+        }
+        const txt = j.action === 'push' ? `Backe ${deg(j.angle)}: zustellen ${mm(j.amount)}` : j.action === 'release' ? `Backe ${deg(j.angle)}: lösen ${mm(j.amount)}` : `Backe ${deg(j.angle)}`;
+        const lp = W(d.x * (r + maxDim * 0.13), d.y * (r + maxDim * 0.13), hb + jh * 1.4);
+        label(txt, lp, j.action === 'push' ? 'l3d-after' : j.action === 'release' ? 'l3d-neg' : 'l3d-sup');
+      }
     }
     // Neigungspfeil oben
     if (m.tAbs > 0 && lam < 0.02 && m.strategy !== 'shift') {
@@ -564,7 +582,7 @@ export function createScene3D(container) {
       const c = state.center || 0.8;
       const d = 6.3;
       const pos = {
-        iso: [d * 0.55, c + d * 0.42, d * 0.68],
+        iso: [d * 0.22, c + d * 0.5, d * 0.85],
         front: [0, c + 0.25, d * 0.95],
         side: [d * 0.95, c + 0.25, 0],
         top: [0.0001, c + d * 1.05, 0.0001],

@@ -10,6 +10,7 @@
 
 import { DEG, angleOf, normAngle, fitHarmonic, lineFit, nelderMead } from './math.js';
 import { computeSupports } from './supports.js';
+import { computeJaws } from './jaws.js';
 
 export const RUNOUT_STRATEGIES = {
   shiftTilt: 'Schieben + Kippen',
@@ -177,6 +178,7 @@ export function computeRunout(input) {
     maxTirBefore: Math.max(...valid.map((p) => p.tirMeasured)),
     maxTirAfter: Math.max(...valid.map((p) => p.tirAfter)),
     supports,
+    jaws: strategy !== 'tilt' ? computeJaws(s, input.jawOffset ?? 0) : null,
   };
 }
 

@@ -298,6 +298,10 @@ input.num::placeholder, .txt::placeholder { color: #5d6977; font-weight: 400; fo
 .chart .push-arrow path { fill: var(--after); }
 .chart .push-lbl { fill: var(--after); font-size: 12px; font-weight: 700; text-anchor: middle; }
 .chart .push-lbl.end { text-anchor: end; }
+.chart .rel-lbl { fill: var(--bad); font-size: 11px; font-weight: 700; text-anchor: middle; }
+.chart .jaw { fill: #5b6573; stroke: #a9b4c2; stroke-width: 1; }
+.chart .jaw.push { fill: var(--after); stroke: var(--after); }
+.chart .jaw.release { fill: none; stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 3 2; }
 .chart .halo { paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
 .chart .lbl.b { font-weight: 700; fill: var(--text); }
 .chart .center { fill: var(--text); }
@@ -342,6 +346,10 @@ input.num::placeholder, .txt::placeholder { color: #5d6977; font-weight: 400; fo
 .chip.chip-face:not(.on) { border-color: rgba(34, 211, 238, .45); }
 .kpi.warnk { border-color: var(--warn); }
 .kpi.warnk .kpi-v { color: var(--warn); }
+
+/* Backen */
+.jaw-sel { display: flex; flex-direction: column; gap: 6px; }
+input.num.jaw-free { width: 110px; min-height: 40px; }
 
 /* Dialog */
 .dlg-back { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }

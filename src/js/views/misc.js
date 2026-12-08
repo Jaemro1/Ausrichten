@@ -4,6 +4,7 @@ import { listProtocols, deleteProtocol, importProtocols, getSettings, setSetting
 import { UNITS } from '../core/format.js';
 import { SUPPORT_TEMPLATES } from '../core/supports.js';
 import { pageHeader, card, actionBtn } from './common.js';
+import { jawSelector } from '../ui/jawSelector.js';
 
 export function protocolsView(root) {
   const list = h('div', { class: 'proto-list' });
@@ -72,10 +73,14 @@ export function settingsView(root) {
       row('Auflagepunkte (Standard)', h('select', { class: 'txt', onchange: (e) => setSettings({ defaultSupports: e.target.value }) },
         SUPPORT_TEMPLATES.map((t) => h('option', { value: t.id, selected: t.id === st.defaultSupports }, t.name)))),
     ),
+    card('Schieben',
+      row('Lage der 4 Backen', jawSelector(), 'Standard: Backen bei 0°, 90°, 180°, 270°. Der Schiebeweg wird immer auf die Backen aufgeteilt.'),
+    ),
     card('Darstellung',
-      row('Winkelrichtung (Draufsicht)', segmented([[true, 'im Uhrzeigersinn'], [false, 'gegen Uhrzeigersinn']], st.clockwise, (v) => setSettings({ clockwise: v })),
-        'Wie sind die Winkel auf Tisch/Bauteil markiert, von oben gesehen?'),
-      row('0° liegt', segmented([['top', 'oben'], ['right', 'rechts'], ['bottom', 'unten (Bediener)'], ['left', 'links']], st.zeroAt, (v) => setSettings({ zeroAt: v }))),
+      row('Winkelrichtung (Draufsicht)', segmented([[false, 'gegen Uhrzeigersinn (C+)'], [true, 'im Uhrzeigersinn']], st.clockwise, (v) => setSettings({ clockwise: v })),
+        'Standard: gegen den Uhrzeigersinn, von oben gesehen.'),
+      row('0° liegt', segmented([['right', 'rechts (3 Uhr)'], ['top', 'oben'], ['left', 'links'], ['bottom', 'unten']], st.zeroAt, (v) => setSettings({ zeroAt: v })),
+        'Standard: 0° rechts bei 3 Uhr, 90° oben.'),
       row('Farbschema', segmented([['dark', 'Dunkel'], ['light', 'Hell']], st.theme, (v) => { setSettings({ theme: v }); document.documentElement.dataset.theme = v; })),
     ),
   );
@@ -86,6 +91,7 @@ export function helpView(root) {
   root.append(
     pageHeader({ title: 'Hilfe', back: '#/', backLabel: 'Start' }),
     sec('Messen – Grundregeln',
+      'Winkel: 0° liegt rechts (3 Uhr), positiv gegen den Uhrzeigersinn (C+) – 90° oben, 180° links, 270° unten. Änderbar unter Einstellungen.',
       'Messuhr fest an der Maschine, Tisch drehen. Für jede Winkelmarkierung am Bauteil (0°, 45°, 90° …) den Wert eintragen, wenn diese Markierung an der Messuhr steht.',
       'Vorzeichen: Taster wird eingedrückt = Plus. Der Nullpunkt der Messuhr ist egal – es zählen nur die Unterschiede.',
       'Felder dürfen leer bleiben (z. B. wenn eine Stelle nicht zugänglich ist). Für eine Auswertung reichen 3 Werte an verschiedenen Winkeln, besser sind 8 oder 12.',
@@ -93,7 +99,7 @@ export function helpView(root) {
     sec('Rundlauf',
       'Außen = Messuhr am Außendurchmesser (Welle), Innen = in der Bohrung. Die App dreht das Vorzeichen bei Innenmessung automatisch.',
       'Höhe z wird ab der Auflagefläche des Bauteils gemessen. Daraus ergibt sich, wie die Achse im Raum steht.',
-      'Schieben: an der angegebenen Stelle Richtung Tischmitte drücken. Kippen: Auflagepunkte auf der Seite anheben, zu der sich das Bauteil neigt.',
+      'Schieben mit 4 Backen (Standard 0°/90°/180°/270°, einstellbar): Der Schiebeweg wird auf die zwei passenden Backen aufgeteilt. Je Backe die gegenüberliegende Backe lösen, Backe zur Messuhr drehen, Messuhr auf 0 und zustellen bis zum angegebenen Wert. Kippen: Auflagepunkte auf der Seite anheben, zu der sich das Bauteil neigt.',
       'Best Fit mit mehreren Ebenen (z. B. Rohr mit bis zu 15 Ebenen): Es wird eine Ausgleichsgerade durch alle Mittelpunkte gelegt. Gewicht 0 = Ebene nur anzeigen, Gewicht 2 = doppelt so wichtig.',
     ),
     sec('Planlauf',

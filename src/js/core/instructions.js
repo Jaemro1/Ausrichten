@@ -8,6 +8,30 @@ const at = (a) => {
 
 const TINY = 0.0005; // mm – darunter keine Aktion nötig
 
+/** Schiebe-Schritt: Aufteilung auf die 4 Backen (gegenüberliegende Backe lösen, Backe zustellen) */
+function jawShiftStep(res, ref, title, extraTip = '') {
+  const j = res.jaws;
+  const sign = ref.sigma > 0 ? '−' : '+';
+  const items = [];
+  for (const p of j.pushes) {
+    if (p.amount < TINY / 2) continue;
+    const opp = j.jaws.find((x) => x.action === 'release' && Math.abs(((x.angle - p.angle + 540) % 360) - 180) < 1e-6);
+    if (opp) items.push({ up: false, text: `Backe ${at(opp.angle)}: um ${mm(opp.amount)} mm lösen` });
+    items.push({ up: true, text: `Backe ${at(p.angle)}: zustellen um ${mm(p.amount)} mm – Messuhr zeigt danach ${sign}${mm(p.amount)} mm` });
+  }
+  const others = j.jaws.filter((x) => x.action === 'none').map((x) => deg(x.angle));
+  return {
+    title,
+    lines: [
+      `Messuhr an ${ref.name} (z = ${fmtNum(ref.z, 0)} mm, ${ref.sigma > 0 ? 'außen' : 'innen'}).`,
+      'Je Backe: Backe zur Messuhr drehen, Messuhr auf 0 stellen, erst die gegenüberliegende Backe lösen, dann zustellen.',
+    ],
+    items,
+    big: j.pushes.filter((p) => p.amount >= TINY / 2).map((p) => `${deg(p.angle)}: ${mm(p.amount)}`).join('  ·  '),
+    tip: `Gesamt ${mm(res.sAbs)} mm, Bauteil wandert Richtung ${deg(res.moveAngle)}. Die beiden Backenachsen beeinflussen sich nicht gegenseitig.${others.length ? ` Backe ${others.join(' / ')} bleibt.` : ''}${extraTip}`,
+  };
+}
+
 function supportSteps(sup) {
   if (!sup) return [];
   return sup.items
@@ -48,19 +72,7 @@ export function runoutInstructions(res) {
       warn: res.supports && res.supports.note ? res.supports.note : null,
     });
   }
-  if (doShift) {
-    const sign = ref.sigma > 0 ? '−' : '+';
-    steps.push({
-      title: `${doTilt ? '2' : '1'}. Schieben`,
-      lines: [
-        `Markierung ${at(res.pushAngle)} zur Messuhr drehen – Messuhr an ${ref.name} (z = ${fmtNum(ref.z, 0)} mm, ${ref.sigma > 0 ? 'außen' : 'innen'}).`,
-        'Messuhr auf 0 stellen.',
-        `Bauteil an dieser Stelle Richtung Tischmitte drücken, bis die Messuhr ${sign}${mm(res.sAbs)} mm anzeigt.`,
-      ],
-      big: `${mm(res.sAbs)} mm bei ${deg(res.pushAngle)}`,
-      tip: `Das Bauteil bewegt sich dabei Richtung ${deg(res.moveAngle)}.${doTilt ? ' Erst kippen, dann schieben.' : ''}`,
-    });
-  }
+  if (doShift) steps.push(jawShiftStep(res, ref, `${doTilt ? '2' : '1'}. Schieben mit Backen`, doTilt ? ' Erst kippen, dann schieben.' : ''));
   const n = steps.length + (doTilt || doShift ? 1 : 0);
   if (doTilt || doShift) {
     steps.push({
@@ -144,16 +156,7 @@ export function combinedInstructions(res) {
   }
   if (doShift) {
     const ref = [...validP].sort((a, b) => a.z - b.z)[0];
-    steps.push({
-      title: `${n++}. Schieben`,
-      lines: [
-        `Markierung ${at(res.pushAngle)} zur Messuhr drehen – Messuhr an ${ref.name} (z = ${fmtNum(ref.z, 0)} mm, ${ref.sigma > 0 ? 'außen' : 'innen'}).`,
-        'Messuhr auf 0 stellen.',
-        `Bauteil an dieser Stelle Richtung Tischmitte drücken, bis die Messuhr ${ref.sigma > 0 ? '−' : '+'}${mm(res.sAbs)} mm anzeigt.`,
-      ],
-      big: `${mm(res.sAbs)} mm bei ${deg(res.pushAngle)}`,
-      tip: `Bewegung Richtung ${deg(res.moveAngle)}. Schieben ändert den Planlauf nicht.${doTilt ? ' Erst kippen, dann schieben.' : ''}`,
-    });
+    steps.push(jawShiftStep(res, ref, `${n++}. Schieben mit Backen`, ` Schieben ändert den Planlauf nicht.${doTilt ? ' Erst kippen, dann schieben.' : ''}`));
   }
   if (doTilt || doShift) {
     steps.push({

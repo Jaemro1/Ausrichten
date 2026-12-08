@@ -7,8 +7,10 @@ const DRAFT_KEY = 'ausrichten.draft.v1.';
 export const DEFAULT_SETTINGS = {
   unit: 'mm', // mm | hundredth | um
   decimals: 3,
-  clockwise: true, // Winkelrichtung in der Draufsicht
-  zeroAt: 'top', // top | right | bottom | left
+  clockwise: false, // Winkelrichtung in der Draufsicht: gegen Uhrzeigersinn (C+)
+  zeroAt: 'right', // 0° bei 3 Uhr; top | right | bottom | left
+  jawOffset: 0, // Backen bei 0/90/180/270 (45 -> 45/135/225/315)
+  orientVersion: 2,
   keypad: 'auto', // auto | on | off
   defaultPoints: 8,
   defaultSupports: '3',
@@ -32,7 +34,16 @@ function write(key, v) {
 }
 
 const listeners = new Set();
-let settings = { ...DEFAULT_SETTINGS, ...read(SETTINGS_KEY, {}) };
+let settings = (() => {
+  const stored = read(SETTINGS_KEY, {});
+  // Migration: Werkstatt-Standard 0° rechts (3 Uhr), gegen Uhrzeigersinn
+  if ((stored.orientVersion || 1) < 2) {
+    delete stored.clockwise;
+    delete stored.zeroAt;
+    stored.orientVersion = 2;
+  }
+  return { ...DEFAULT_SETTINGS, ...stored };
+})();
 
 export const getSettings = () => settings;
 export function setSettings(patch) {

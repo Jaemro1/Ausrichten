@@ -2,6 +2,7 @@
 import { h, clear, segmented, icon, debounce, toast, ask } from '../ui/dom.js';
 import { numField, Keypad } from '../ui/numfield.js';
 import { vizPanel } from '../ui/vizpanel.js';
+import { jawSelector } from '../ui/jawSelector.js';
 import { supportsEditor, supportsResult, defaultSupportState } from '../ui/supportsEditor.js';
 import { measureCard, updateCard, newPlane, newRing, nextId } from '../ui/measureCards.js';
 import { computeCombined, COMBINED_STRATEGIES, PRIORITIES } from '../core/combined.js';
@@ -118,10 +119,9 @@ export function combinedCalcView(root, params) {
           if (!x) return empty(c);
           const p = x.it;
           const isRun = x.kind === 'runout';
-          const corrAbs = isRun ? Math.hypot(p.corr.x, p.corr.y) : 0;
           c.append(chips(() => viz.refresh()), h('div', { class: 'polar-wrap' },
             polarChart({ points: p.points, fitted: p.fit.fitted, c: p.fit.c, after: p.after, cAfter: p.fit.c, high: p.fit.highDeg,
-              push: isRun && corrAbs > 0.0005 ? Math.atan2(p.corr.y, p.corr.x) / DEG : null, pushLabel: isRun ? `Korr. ${mm(corrAbs)}` : null }),
+              jaws: isRun && res.strategy !== 'tilt' ? res.jaws : null }),
             h('div', { class: 'polar-info' },
               h('h4', {}, isRun ? `${p.name} · Rundlauf · z = ${fmtNum(p.z, 0)} mm` : `${p.name} · Planlauf · Ø ${fmtNum(p.R * 2, 0)} mm`),
               kpi(isRun ? 'Rundlauf gemessen' : 'Planlauf gemessen', `${mm(isRun ? p.tirMeasured : p.tirBefore)} mm`),
@@ -174,6 +174,7 @@ export function combinedCalcView(root, params) {
           segmented(Object.entries(PRIORITIES).map(([k, v]) => [k, v.label]), st.priority, (v) => { st.priority = v; changed(); }, { small: true })),
         h('div', { class: 'field span2' }, h('span', {}, 'Korrektur'),
           segmented(Object.entries(COMBINED_STRATEGIES), st.strategy, (v) => { st.strategy = v; changed(true); }, { small: true })),
+        st.strategy !== 'tilt' ? h('div', { class: 'field span2' }, h('span', {}, 'Backen zum Schieben (4 Stück)'), jawSelector(() => changed())) : null,
         h('div', { class: 'field' }, h('span', {}, 'Best-Fit-Kriterium'),
           segmented([['lsq', 'Gauß'], ['minimax', 'Minimax']], st.criterion, (v) => { st.criterion = v; changed(); }, { small: true })),
         h('div', { class: 'field' }, h('span', {}, 'Eingabe Messwerte in'),
@@ -226,7 +227,7 @@ export function combinedCalcView(root, params) {
 
   // ---------- Ergebnisse
   function updateResults() {
-    res = computeCombined({ ...st, supports: st.strategy === 'shift' ? null : st.supports });
+    res = computeCombined({ ...st, jawOffset: getSettings().jawOffset, supports: st.strategy === 'shift' ? null : st.supports });
     clear(kpiBox); clear(instrBox); clear(supBox); clear(tableBox);
     st.planes.forEach((p, i) => updateCard(cards.get(p.id), p, res.planes[i], 'runout'));
     st.rings.forEach((r, i) => updateCard(cards.get(r.id), r, res.rings[i], 'face'));
@@ -238,7 +239,7 @@ export function combinedCalcView(root, params) {
     kpiBox.append(
       res.maxRunBefore !== null ? kpi('Rundlauf max.', beforeAfter(res.maxRunBefore, res.maxRunAfter, st.tolRun), 'vorher → nachher') : null,
       res.maxFaceBefore !== null ? kpi('Planlauf max.', beforeAfter(res.maxFaceBefore, res.maxFaceAfter, st.tolFace), 'vorher → nachher') : null,
-      res.strategy !== 'tilt' ? kpi('Schieben', `${mm(res.sAbs)} mm`, `bei ${deg(res.pushAngle)} zur Mitte drücken`, 'accent') : null,
+      res.strategy !== 'tilt' && res.jaws ? kpi('Schieben (Backen)', res.jaws.pushes.length ? res.jaws.pushes.map((p) => `${deg(p.angle)}: ${mm(p.amount)}`).join('  ') : '–', `gesamt ${mm(res.sAbs)} mm Richtung ${deg(res.moveAngle)}`, 'accent') : null,
       res.strategy !== 'shift' ? kpi('Kippen', `${fmtNum(res.tPerMeter, 3)} mm/m`, `Seite ${deg(res.tAngle)} anheben`, 'accent') : null,
       res.conflictPerMeter !== null ? kpi('Rechtwinkligkeit Fläche ↔ Achse', `${fmtNum(res.conflictPerMeter, 3)} mm/m`, 'Bauteilfehler – nicht ausrichtbar', res.conflictPerMeter > 0.01 ? 'warnk' : '') : null,
     );

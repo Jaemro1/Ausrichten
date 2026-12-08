@@ -49,10 +49,11 @@ export function fromUnitText(text, unitKey) {
   return v / (UNITS[unitKey] || UNITS.mm).factor;
 }
 
-/** Uhrzeit-Angabe zum Winkel (bei 0° = 12 Uhr, im Uhrzeigersinn) – als Merkhilfe */
+const OFFS = { top: 0, right: 90, bottom: 180, left: 270 };
+/** Uhrzeit-Angabe zum Winkel als Merkhilfe – passend zur eingestellten Lage von 0° und Drehrichtung */
 export function clockOf(angle) {
   const st = getSettings();
-  if (!st.clockwise || st.zeroAt !== 'top') return '';
-  let h = Math.round(angle / 30) % 12;
+  const psi = (OFFS[st.zeroAt] ?? 90) + (st.clockwise ? 1 : -1) * angle; // im Uhrzeigersinn ab 12 Uhr
+  const h = ((Math.round(psi / 30) % 12) + 12) % 12;
   return `${h === 0 ? 12 : h} Uhr`;
 }

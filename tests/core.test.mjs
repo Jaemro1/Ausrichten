@@ -188,3 +188,21 @@ test('Kombiniert: nur Planlauf -> nur Kippen, nur Schieben lässt Fläche unver�
   near(sh.g.x, 0, 1e-12);
   near(sh.maxFaceAfter, sh.maxFaceBefore, 1e-12);
 });
+
+import { computeJaws } from '../src/js/core/jaws.js';
+
+test('Backen: Zerlegung auf 0/90/180/270 und 45er-Lage', () => {
+  const s = { x: 0.03, y: -0.04 };
+  const j = computeJaws(s, 0);
+  const by = (a) => j.jaws.find((x) => Math.abs(x.angle - a) < 1e-9);
+  near(by(0).amount, 0.03); assert.equal(by(0).action, 'push'); assert.equal(by(180).action, 'release');
+  near(by(270).amount, 0.04); assert.equal(by(270).action, 'push'); assert.equal(by(90).action, 'release');
+  // Summe der Backenbewegungen = -s
+  const move = (jj) => jj.pushes.reduce((m, p) => ({ x: m.x - p.amount * Math.cos(p.angle * DEG), y: m.y - p.amount * Math.sin(p.angle * DEG) }), { x: 0, y: 0 });
+  let m = move(j); near(m.x, -s.x, 1e-12); near(m.y, -s.y, 1e-12);
+  const j45 = computeJaws(s, 45);
+  m = move(j45); near(m.x, -s.x, 1e-12); near(m.y, -s.y, 1e-12);
+  assert.ok(j45.pushes.every((p) => [45, 135, 225, 315].includes(Math.round(p.angle))));
+  // genau auf einer Backenachse -> nur eine Backe
+  assert.equal(computeJaws({ x: 0, y: 0.05 }, 0).pushes.length, 1);
+});

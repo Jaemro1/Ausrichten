@@ -14,6 +14,7 @@ import { DEG, angleOf, normAngle, leastSquares, nelderMead } from './math.js';
 import { computeRunout } from './runout.js';
 import { computeFace } from './face.js';
 import { computeSupports } from './supports.js';
+import { computeJaws } from './jaws.js';
 
 export const COMBINED_STRATEGIES = {
   shiftTilt: 'Schieben + Kippen',
@@ -187,5 +188,6 @@ export function computeCombined(input) {
     maxFaceBefore: validR.length ? Math.max(...validR.map((r) => r.tirBefore)) : null,
     maxFaceAfter: validR.length ? Math.max(...validR.map((r) => r.tirAfter)) : null,
     supports,
+    jaws: strategy !== 'tilt' ? computeJaws(s, input.jawOffset ?? 0) : null,
   };
 }

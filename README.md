@@ -18,6 +18,9 @@ Einfach auf Tablet/PC kopieren und im Browser öffnen (Chrome, Edge, Safari, Fir
 - **Rund- & Planlauf kombiniert**: Rundlauf-Ebenen und Planlauf-Messkreise am selben Bauteil, gemeinsamer Best Fit
   (Kippen wirkt auf beides, Schieben nur auf den Rundlauf), Priorität Rundlauf / ausgewogen / Planlauf,
   Anzeige der Rechtwinkligkeit Planfläche ↔ Achse (Bauteilfehler, nicht ausrichtbar)
+- **Schieben mit 4 Backen**: Standard 0°/90°/180°/270°, einstellbar (45°/135°/… oder freier Startwinkel).
+  Der Schiebeweg wird auf die zwei passenden Backen aufgeteilt (gegenüberliegende Backe lösen, Backe zustellen),
+  mit Messuhr-Sollwert je Backe – in Anweisung, Polardiagramm und 3D.
 - **Auflagepunkte**: 3/4/6/8 Punkte, „2 verstellbar + 1/2 fest“ oder frei; *nur unterlegen* oder *± Stellschraube*,
   optional Umdrehungen bei bekannter Gewindesteigung. Zusätzlich ein eigenständiger Auflagepunkte-Rechner.
 - **Eingabe für Werker**: Messwerte rund angeordnet wie auf dem Bauteil, Einheit mm / 1/100 mm / µm,
@@ -28,9 +31,10 @@ Einfach auf Tablet/PC kopieren und im Browser öffnen (Chrome, Edge, Safari, Fir
 
 ## Konventionen
 
+- Winkel: **0° rechts (3 Uhr), positiv gegen den Uhrzeigersinn (C+)** – 90° oben, 180° links, 270° unten (in den Einstellungen änderbar).
 - Winkel = Markierung am Bauteil, die gerade an der Messuhr steht. Taster eingedrückt = Plus.
 - Höhe z ab Auflagefläche des Bauteils.
-- Schieben: an der angegebenen Stelle Richtung Tischmitte drücken. Kippen: Seite anheben, zu der sich das Bauteil neigt.
+- Schieben: mit den Backen, wie in der Anweisung aufgeteilt. Kippen: Seite anheben, zu der sich das Bauteil neigt.
 
 ## Entwicklung
 
