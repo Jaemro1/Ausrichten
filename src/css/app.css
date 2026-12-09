@@ -199,11 +199,17 @@ h1 { overflow-wrap: break-word; hyphens: auto; }
 .kpi.good .kpi-v { color: var(--after); }
 .polar-info .kpi { margin-bottom: 8px; padding: 8px 12px; }
 .polar-info .kpi-v { font-size: 1.15rem; }
-.ba { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ba { display: flex; align-items: flex-end; gap: 4px 12px; flex-wrap: wrap; }
+.ba-col { display: flex; flex-direction: column; }
+.ba-cap { font: 600 .72rem var(--font); color: var(--muted); letter-spacing: .01em; margin-bottom: 2px; }
+.ba-arrow, .ba .tol { padding-bottom: .3em; }
+.ba-before, .ba-after { white-space: nowrap; }
+.kpi-v .nw { white-space: nowrap; display: inline-block; margin-right: .6em; }
 .ba-before { color: var(--meas); }
 .ba-arrow { color: var(--muted); }
 .ba-after { color: var(--after); font-size: 1.9rem; }
-.ba-unit { font-size: .9rem; color: var(--muted); font-family: var(--font); }
+.ba-unit { font-size: .55em; color: var(--muted); font-family: var(--font); }
+@media (max-width: 420px) { .ba-after { font-size: 1.6rem; } }
 .tol { font-family: var(--font); font-size: .78rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
 .tol.ok { background: rgba(34, 197, 94, .18); color: var(--after); }
 .tol.nok { background: rgba(239, 68, 68, .18); color: var(--bad); }

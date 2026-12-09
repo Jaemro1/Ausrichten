@@ -203,7 +203,7 @@ export function faceCalcView(root, params) {
       return;
     }
     kpiBox.append(
-      kpi('Planlauf max.', beforeAfter(res.maxTirBefore, res.maxTirAfter, st.tol), 'vorher → nach Korrektur', 'wide'),
+      kpi('Planlauf max.', beforeAfter(res.maxTirBefore, res.maxTirAfter, st.tol), 'größter Planlauf aller Messkreise · Rest = Form / Welligkeit, durch Ausrichten nicht zu beheben', 'wide'),
       kpi('Neigung', `${fmtNum(res.gPerMeter, 3)} mm/m`, `Hochpunkt bei ${deg(res.highAngle)}`, 'accent'),
     );
     const steps = faceInstructions(res);

@@ -82,8 +82,11 @@ export function tolBadge(v, tol) {
 }
 
 export function beforeAfter(before, after, tol) {
+  // Beschriftet, damit sofort klar ist: links jetzt gemessen, rechts nach dem Ausrichten erwartet
   return h('div', { class: 'ba' },
-    h('span', { class: 'ba-before' }, mm(before)), h('span', { class: 'ba-arrow' }, '→'), h('span', { class: 'ba-after' }, mm(after)), h('span', { class: 'ba-unit' }, 'mm'),
+    h('div', { class: 'ba-col' }, h('span', { class: 'ba-cap' }, 'jetzt gemessen'), h('span', { class: 'ba-before' }, mm(before), h('small', { class: 'ba-unit' }, ' mm'))),
+    h('span', { class: 'ba-arrow' }, '→'),
+    h('div', { class: 'ba-col' }, h('span', { class: 'ba-cap' }, 'nach dem Ausrichten'), h('span', { class: 'ba-after' }, mm(after), h('small', { class: 'ba-unit' }, ' mm'))),
     tolBadge(after, tol),
   );
 }

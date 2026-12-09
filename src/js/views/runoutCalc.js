@@ -220,8 +220,8 @@ export function runoutCalcView(root, params) {
       return;
     }
     kpiBox.append(
-      kpi('Rundlauf max.', beforeAfter(res.maxTirBefore, res.maxTirAfter, st.tol), 'vorher → nach Korrektur', 'wide'),
-      res.strategy !== 'tilt' && res.jaws ? kpi('Schieben (Backen)', res.jaws.pushes.length ? res.jaws.pushes.map((p) => `${deg(p.angle)}: ${mm(p.amount)}`).join('  ') : '–', `gesamt ${mm(res.sAbs)} mm Richtung ${deg(res.moveAngle)}`, 'accent') : null,
+      kpi('Rundlauf max.', beforeAfter(res.maxTirBefore, res.maxTirAfter, st.tol), res.planes.filter((p) => p.valid).length > 1 ? 'größter Rundlauf aller Messebenen · Rest = Formfehler, durch Ausrichten nicht zu beheben' : 'Rest = Formfehler, durch Ausrichten nicht zu beheben', 'wide'),
+      res.strategy !== 'tilt' && res.jaws ? kpi('Schieben (Backen)', res.jaws.pushes.length ? res.jaws.pushes.flatMap((p) => [h('span', { class: 'nw' }, `${deg(p.angle)}: ${mm(p.amount)}`), ' ']) : '–', `gesamt ${mm(res.sAbs)} mm Richtung ${deg(res.moveAngle)}`, 'accent') : null,
       res.strategy !== 'shift' ? kpi('Kippen', `${fmtNum(res.tPerMeter, 3)} mm/m`, `neigt Richtung ${deg(res.tAngle)}`, 'accent') : null,
     );
     const steps = runoutInstructions(res);

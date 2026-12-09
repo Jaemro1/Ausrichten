@@ -271,7 +271,7 @@ export function readKpis(box) {
     const ba = v && v.querySelector('.ba');
     return {
       l: k.querySelector('.kpi-l')?.textContent || '',
-      v: ba ? [...ba.children].map((c) => c.textContent).filter(Boolean).join(' ') : v?.textContent || '',
+      v: ba ? `${ba.querySelector('.ba-before')?.textContent} mm jetzt → ${ba.querySelector('.ba-after')?.textContent} mm nach dem Ausrichten` + (ba.querySelector('.tol') ? ` (${ba.querySelector('.tol').textContent})` : '') : v?.textContent || '',
       s: k.querySelector('.kpi-s')?.textContent || '',
       accent: k.classList.contains('accent'),
     };

@@ -253,9 +253,9 @@ export function combinedCalcView(root, params) {
       return;
     }
     kpiBox.append(
-      res.maxRunBefore !== null ? kpi('Rundlauf max.', beforeAfter(res.maxRunBefore, res.maxRunAfter, st.tolRun), 'vorher → nachher') : null,
-      res.maxFaceBefore !== null ? kpi('Planlauf max.', beforeAfter(res.maxFaceBefore, res.maxFaceAfter, st.tolFace), 'vorher → nachher') : null,
-      res.strategy !== 'tilt' && res.jaws ? kpi('Schieben (Backen)', res.jaws.pushes.length ? res.jaws.pushes.map((p) => `${deg(p.angle)}: ${mm(p.amount)}`).join('  ') : '–', `gesamt ${mm(res.sAbs)} mm Richtung ${deg(res.moveAngle)}`, 'accent') : null,
+      res.maxRunBefore !== null ? kpi('Rundlauf max.', beforeAfter(res.maxRunBefore, res.maxRunAfter, st.tolRun), 'größter Wert aller Rundlauf-Ebenen') : null,
+      res.maxFaceBefore !== null ? kpi('Planlauf max.', beforeAfter(res.maxFaceBefore, res.maxFaceAfter, st.tolFace), 'größter Wert aller Planlauf-Messkreise') : null,
+      res.strategy !== 'tilt' && res.jaws ? kpi('Schieben (Backen)', res.jaws.pushes.length ? res.jaws.pushes.flatMap((p) => [h('span', { class: 'nw' }, `${deg(p.angle)}: ${mm(p.amount)}`), ' ']) : '–', `gesamt ${mm(res.sAbs)} mm Richtung ${deg(res.moveAngle)}`, 'accent') : null,
       res.strategy !== 'shift' ? kpi('Kippen', `${fmtNum(res.tPerMeter, 3)} mm/m`, `Seite ${deg(res.tAngle)} anheben`, 'accent') : null,
       res.conflictPerMeter !== null ? kpi('Rechtwinkligkeit Fläche ↔ Achse', `${fmtNum(res.conflictPerMeter, 3)} mm/m`, 'Bauteilfehler – nicht ausrichtbar', res.conflictPerMeter > 0.01 ? 'warnk' : '') : null,
     );
