@@ -240,3 +240,16 @@ test('Ausblenden: Minimum 3 aktive Punkte, Planlauf ebenfalls', () => {
   const f = computeFace({ rings: [ring] });
   near(f.g.x, g.x, 1e-12); near(f.g.y, 0, 1e-12);
 });
+
+// ---- Feder-Hilfen (UI)
+import { project, rubberband } from '../src/js/ui/spring.js';
+test('Momentum-Projektion und Gummiband', () => {
+  assert.ok(Math.abs(project(1000) - 499) < 1);          // 1000 px/s -> ca. 0,5 m Restweg bei 0,998
+  assert.equal(project(0), 0);
+  assert.ok(project(-800) < 0);
+  const d = 300;
+  const r1 = rubberband(100, d), r2 = rubberband(1000, d), r3 = rubberband(1e7, d);
+  assert.ok(r1 > 0 && r1 < 100);                       // gebremst
+  assert.ok(r2 > r1 && r3 < d);                        // monoton, aber nie über die Abmessung
+  assert.ok(Math.abs(rubberband(-100, d) + r1) < 1e-12); // symmetrisch
+});

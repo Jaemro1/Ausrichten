@@ -2,6 +2,9 @@
 import { h } from './dom.js';
 import { parseNum, toUnitText, fromUnitText, fmtNum, UNITS } from '../core/format.js';
 import { getSettings } from '../core/store.js';
+import { spring, project, rubberband, velocityTracker, pressable, reducedMotion } from './spring.js';
+
+const scrollBehavior = () => (reducedMotion() ? 'auto' : 'smooth');
 
 const KINDS = {
   dev: { unit: () => UNITS[getSettings().unit].label, step: () => UNITS[getSettings().unit].step, signed: true },
@@ -104,7 +107,7 @@ export function focusNext(input, dir = 1) {
   const next = list[i + dir];
   if (next) {
     next.focus();
-    next.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    next.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
   } else {
     input.blur();
     Keypad.close();
@@ -112,19 +115,55 @@ export function focusNext(input, dir = 1) {
 }
 
 // ---------------------------------------------------------------------------
-// Bildschirmtastatur
+// Bildschirmtastatur – Bottom-Sheet mit Feder-Physik:
+//  * Öffnen/Schließen als unterbrechbare Feder (auch mitten in der Bewegung umkehrbar)
+//  * am Griff nach unten ziehen = schließen; folgt dem Finger 1:1, nach oben Gummiband
+//  * beim Loslassen entscheidet der projizierte Endpunkt (Position + Schwung), die Geschwindigkeit wird übernommen
+//  * Tasten reagieren sofort beim Aufsetzen; ⌫ und ±Schritt wiederholen beim Gedrückthalten
 export const Keypad = (() => {
-  let el, target, labelEl, valEl, unitEl;
+  let el, target, labelEl, valEl, unitEl, displayEl, sheetH = 320;
+  let isOpen = false, drag = null;
+  const OPEN = { response: 0.38, dampingRatio: 0.86 };
+  const CLOSE = { response: 0.3, dampingRatio: 1 };
+  const tracker = velocityTracker();
+  let sy; // Feder: 0 = offen, sheetH = ganz unten
+
+  function apply(y) {
+    el.style.transform = `translate3d(0, ${y}px, 0)`;
+    // Schatten und Glas blenden mit der Position aus – das Sheet "löst" sich vom Inhalt
+    const p = Math.max(0, Math.min(1, 1 - y / sheetH));
+    el.style.setProperty('--kp-p', p.toFixed(3));
+    el.style.visibility = y >= sheetH - 0.5 && !isOpen ? 'hidden' : 'visible';
+  }
+
+  function measure() {
+    sheetH = Math.ceil(el.getBoundingClientRect().height) + 24;
+    document.documentElement.style.setProperty('--kp-h', `${sheetH - 24}px`);
+  }
 
   function build() {
-    const key = (label, act, cls = '') =>
-      h('button', {
+    const key = (label, act, cls = '', repeat = false) => {
+      let t1 = 0, t2 = 0;
+      const stop = () => { clearTimeout(t1); clearTimeout(t2); t1 = t2 = 0; };
+      const b = pressable(h('button', {
         type: 'button', class: 'kp-key ' + cls,
-        onpointerdown: (e) => { e.preventDefault(); act(); },
-      }, label);
+        onpointerdown: (e) => {
+          e.preventDefault();
+          act();
+          if (repeat) {
+            let delay = 110;
+            const tick = () => { act(); delay = Math.max(40, delay * 0.85); t2 = setTimeout(tick, delay); };
+            t1 = setTimeout(tick, 420);
+          }
+        },
+      }, label));
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, stop));
+      return b;
+    };
     labelEl = h('div', { class: 'kp-label' });
     valEl = h('div', { class: 'kp-val' });
     unitEl = h('span', { class: 'kp-unit' });
+    displayEl = h('div', { class: 'kp-display' }, valEl, unitEl);
     const type = (ch) => () => {
       if (!target) return;
       const { selectionStart: a, selectionEnd: b, value } = target;
@@ -147,19 +186,56 @@ export const Keypad = (() => {
       set(v.startsWith('-') || v.startsWith('−') ? v.slice(1) : '-' + v, null);
     };
     const step = (d) => () => target && stepValue(target, d);
+    const head = h('div', { class: 'kp-head' },
+      h('div', {}, labelEl, displayEl),
+      pressable(h('button', { type: 'button', class: 'kp-close', onpointerdown: (e) => { e.preventDefault(); e.stopPropagation(); close(); } }, 'Fertig')),
+    );
+    const grab = h('div', { class: 'kp-drag', title: 'Nach unten ziehen zum Schließen' }, h('div', { class: 'kp-grabber' }), head);
     el = h('div', { class: 'keypad', 'aria-hidden': 'true' },
-      h('div', { class: 'kp-head' },
-        h('div', {}, labelEl, h('div', { class: 'kp-display' }, valEl, unitEl)),
-        h('button', { type: 'button', class: 'kp-close', onpointerdown: (e) => { e.preventDefault(); close(); } }, 'Fertig'),
-      ),
+      grab,
       h('div', { class: 'kp-grid' },
-        key('7', type('7')), key('8', type('8')), key('9', type('9')), key('⌫', back, 'kp-fn'), key('+', step(1), 'kp-fn kp-step'),
-        key('4', type('4')), key('5', type('5')), key('6', type('6')), key('±', neg, 'kp-fn'), key('−', step(-1), 'kp-fn kp-step'),
+        key('7', type('7')), key('8', type('8')), key('9', type('9')), key('⌫', back, 'kp-fn', true), key('+', step(1), 'kp-fn kp-step', true),
+        key('4', type('4')), key('5', type('5')), key('6', type('6')), key('±', neg, 'kp-fn'), key('−', step(-1), 'kp-fn kp-step', true),
         key('1', type('1')), key('2', type('2')), key('3', type('3')), key('C', () => set('', 0), 'kp-fn'), key('0,0', type('0,0'), 'kp-fn kp-quick'),
         key('0', type('0'), 'kp-zero'), key(',', type(','), ''), key('◀', () => focusNext(target, -1), 'kp-fn'), key('Weiter ▶', () => focusNext(target, 1), 'kp-next'),
       ),
     );
     document.body.appendChild(el);
+    measure();
+    sy = spring(sheetH, apply, OPEN);
+    sy.set(sheetH);
+
+    // ---- Ziehen am Griff (direktes Tracking)
+    grab.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      e.preventDefault();
+      sy.stop(); // laufende Bewegung anhalten und genau dort weiterziehen
+      drag = { id: e.pointerId, y0: e.clientY, p0: sy.value, moved: false };
+      tracker.reset(); tracker.add(e.clientY);
+      grab.setPointerCapture(e.pointerId);
+      el.classList.add('dragging');
+    });
+    grab.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      tracker.add(e.clientY);
+      const raw = drag.p0 + (e.clientY - drag.y0);
+      if (Math.abs(e.clientY - drag.y0) > 3) drag.moved = true;
+      sy.set(raw < 0 ? rubberband(raw, sheetH) : raw); // nach oben über "offen" hinaus: Gummiband
+    });
+    const release = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (e.type === 'pointerup') tracker.add(e.clientY);
+      const v = e.type === 'pointerup' ? tracker.get() : 0;
+      const pos = sy.value;
+      drag = null;
+      el.classList.remove('dragging');
+      // Ziel aus Endpunkt der Wurfbewegung: kurzer schneller Wisch reicht, langsames Ziehen braucht mehr als die Hälfte
+      if (pos + project(v) > sheetH * 0.5) close({ velocity: v });
+      else sy.to(0, { velocity: v, ...OPEN });
+    };
+    grab.addEventListener('pointerup', release);
+    grab.addEventListener('pointercancel', release);
+    window.addEventListener('resize', () => { if (!el) return; measure(); if (!isOpen) sy.set(sheetH); });
   }
 
   function set(v, caret) {
@@ -193,27 +269,37 @@ export const Keypad = (() => {
       target.addEventListener('input', () => target === input && show());
     }
     show();
+    const wasOpen = isOpen;
+    isOpen = true;
     el.classList.add('open');
+    el.setAttribute('aria-hidden', 'false');
     document.body.classList.add('kp-open');
-    setTimeout(() => input.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+    if (!wasOpen || sy.target !== 0) {
+      measure();
+      sy.to(0, OPEN); // auch mitten im Schließen: Feder kehrt mit aktueller Geschwindigkeit um
+    }
+    requestAnimationFrame(() => input.scrollIntoView({ block: 'center', behavior: scrollBehavior() }));
   }
 
-  function close() {
-    if (!el) return;
+  function close({ velocity } = {}) {
+    if (!el || !isOpen) return;
+    isOpen = false;
     el.classList.remove('open');
-    document.body.classList.remove('kp-open');
+    el.setAttribute('aria-hidden', 'true');
     if (target) {
       target.classList.remove('kp-target');
       target.blur();
     }
     target = null;
+    // Platz unten erst freigeben, wenn das Sheet weg ist – sonst springt der Inhalt unter dem Sheet
+    sy.to(sheetH, { velocity, ...CLOSE, onDone: () => { if (!isOpen) document.body.classList.remove('kp-open'); } });
   }
 
   document.addEventListener('pointerdown', (e) => {
-    if (!el || !el.classList.contains('open')) return;
+    if (!el || !isOpen) return;
     if (el.contains(e.target) || (e.target.matches && e.target.matches('input.num'))) return;
     close();
   });
 
-  return { open, close };
+  return { open, close: () => close() };
 })();

@@ -28,6 +28,9 @@ Einfach auf Tablet/PC kopieren und im Browser öffnen (Chrome, Edge, Safari, Fir
   optional Umdrehungen bei bekannter Gewindesteigung. Zusätzlich ein eigenständiger Auflagepunkte-Rechner.
 - **Eingabe für Werker**: Messwerte rund angeordnet wie auf dem Bauteil, Einheit mm / 1/100 mm / µm,
   große Bildschirmtastatur (Komma, ±, Schritt, „Weiter“), Enter springt zum nächsten Feld, leere Felder erlaubt.
+- **Bedienung mit Feder-Physik**: Bildschirmtastatur als Bottom-Sheet zum Wegziehen (folgt dem Finger, Gummiband,
+  Schwung entscheidet), unterbrechbare Feder-Animationen für Tastatur, Meldungen und Dialoge, sofortiges Drück-Feedback,
+  Tastenwiederholung für ⌫/±Schritt; berücksichtigt „Bewegung reduzieren“ (prefers-reduced-motion).
 - **Grafik**: 3D-Ansicht (Drehtisch, Bauteil, Best-Fit-Achse/-Ebene, Unterlagen) mit einstellbarer Überhöhung
   und animierter Korrektur; Polardiagramm, Abwicklung, Achsverlauf (Seitenansichten + Achsspur), Planlauf-Schnitt.
 - Protokolle speichern / exportieren / importieren, Drucken, Toleranz-Ampel, Einstellungen (Winkelrichtung, 0°-Lage).

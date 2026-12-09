@@ -8,6 +8,9 @@ import { faceCalcView } from './views/faceCalc.js';
 import { supportCalcView } from './views/supportCalc.js';
 import { protocolsView, settingsView, helpView } from './views/misc.js';
 
+// iOS Safari zeigt :active (Drück-Feedback) nur, wenn ein Touch-Listener existiert
+document.addEventListener('touchstart', () => {}, { passive: true });
+
 const app = document.getElementById('app');
 let cleanup = null;
 
