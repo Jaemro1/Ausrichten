@@ -336,7 +336,10 @@ export function createScene3D(container) {
 
     // Messebenen
     const ringR = Math.max(0.006, 0.0045 * maxDim * U);
-    sorted.forEach((p) => {
+    // bei vielen Ebenen (Rohr) nur unterste, oberste und die mit dem größten Rundlauf beschriften
+    const worst = sorted.reduce((a, b) => (b.tirMeasured > (a ? a.tirMeasured : -1) ? b : a), null);
+    sorted.forEach((p, pi) => {
+      const showLbl = sorted.length <= 8 || pi === 0 || pi === sorted.length - 1 || p === worst;
       const c = centerAt(p.z), R = p.dia > 0 ? p.dia / 2 : defDia / 2;
       const pts = [];
       for (let i = 0; i < 96; i++) {
@@ -360,7 +363,7 @@ export function createScene3D(container) {
       const ecc = lam > 0.99 ? p.eccAfter : Math.hypot(p.d.x, p.d.y) * (1 - lam) + p.eccAfter * lam;
       const tir = lam > 0.99 ? p.tirAfter : p.tirMeasured;
       const lp = W(c.x + (R + F * 0.0) * 1.08, c.y, p.z + hb);
-      label(`${p.name.replace('Ebene ', 'E')}  RL ${mm(tir)}  e ${mm(ecc)}`, lp, lam > 0.99 ? 'l3d-after' : 'l3d-meas');
+      if (showLbl) label(`${p.name.replace('Ebene ', 'E')}  RL ${mm(tir)}  e ${mm(ecc)}`, lp, lam > 0.99 ? 'l3d-after' : 'l3d-meas');
     });
 
     // Backen (Schieben) – 4 Stück, aktive Backen bewegen sich in der Animation mit

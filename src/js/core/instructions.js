@@ -23,7 +23,7 @@ function jawShiftStep(res, ref, title, extraTip = '') {
   return {
     title,
     lines: [
-      `Messuhr an ${ref.name} (z = ${fmtNum(ref.z, 0)} mm, ${ref.sigma > 0 ? 'außen' : 'innen'}).`,
+      `Messuhr an ${ref.zLabel ? ref.zLabel : `${ref.name} (z = ${fmtNum(ref.z, 0)} mm`}${ref.zLabel ? ' (' : ', '}${ref.sigma > 0 ? 'außen' : 'innen'}).`,
       'Je Backe: Backe zur Messuhr drehen, Messuhr auf 0 stellen, erst die gegenüberliegende Backe lösen, dann zustellen.',
     ],
     items,

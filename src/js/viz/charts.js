@@ -198,7 +198,7 @@ function axisSide(o, dirA) {
   const zst = niceStep(zmax / 5);
   for (let z = 0; z <= zmax; z += zst) {
     g.appendChild(s('line', { x1: L, x2: W - Rm, y1: Y(z), y2: Y(z) }));
-    g.appendChild(s('text', { x: L - 5, y: Y(z) + 4, class: 'lbl end' }, fmtNum(z, 0)));
+    g.appendChild(s('text', { x: L - 5, y: Y(z) + 4, class: 'lbl end' }, o.zFmt ? o.zFmt(z) : fmtNum(z, 0)));
   }
   svg.appendChild(g);
   // Tischachse
@@ -216,7 +216,7 @@ function axisSide(o, dirA) {
   }
   svg.appendChild(s('text', { x: W / 2, y: 14, class: 'title' }, `Schnitt ${Math.round(((dirA % 360) + 360) % 360)}° ↔ ${Math.round(((dirA + 180) % 360 + 360) % 360)}°`));
   svg.appendChild(s('text', { x: W - Rm, y: H - 6, class: 'lbl end' }, `→ ${Math.round(((dirA % 360) + 360) % 360)}°  [mm]`));
-  svg.appendChild(s('text', { x: L, y: H - 6, class: 'lbl start' }, 'z [mm]'));
+  svg.appendChild(s('text', { x: L, y: H - 6, class: 'lbl start' }, o.zTitle || 'z [mm]'));
   return svg;
 }
 

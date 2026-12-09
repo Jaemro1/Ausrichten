@@ -11,6 +11,7 @@ const KINDS = {
   mm: { unit: () => 'mm', step: () => 1, signed: false },
   smm: { unit: () => 'mm', step: () => 0.01, signed: true },
   angle: { unit: () => '°', step: () => 1, signed: true },
+  zmm: { unit: () => 'mm', step: () => 100, signed: true },
   int: { unit: () => '', step: () => 1, signed: false },
   num: { unit: () => '', step: () => 0.1, signed: false },
 };

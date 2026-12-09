@@ -3,6 +3,7 @@ import { clear } from './ui/dom.js';
 import { getSettings, getProtocol } from './core/store.js';
 import { homeView, runoutMenuView, faceMenuView, combinedMenuView } from './views/menus.js';
 import { combinedCalcView } from './views/combinedCalc.js';
+import { tubeCalcView } from './views/tubeCalc.js';
 import { runoutCalcView } from './views/runoutCalc.js';
 import { faceCalcView } from './views/faceCalc.js';
 import { supportCalcView } from './views/supportCalc.js';
@@ -37,12 +38,14 @@ const routes = [
   [/^\/kombi$/, () => combinedMenuView],
   [/^\/kombi\/([\w-]+)$/, (m) => (root) => combinedCalcView(root, { key: m[1] })],
   [/^\/auflage$/, () => supportCalcView],
+  [/^\/rohr$/, () => tubeCalcView],
   [/^\/protokolle$/, () => protocolsView],
   [/^\/einstellungen$/, () => settingsView],
   [/^\/hilfe$/, () => helpView],
   [/^\/protokoll\/(.+)$/, (m) => (root) => {
     const p = getProtocol(m[1]);
     if (!p) { location.hash = '#/protokolle'; return null; }
+    if (p.kind === 'tube') return tubeCalcView(root, { state: p.state });
     if (p.kind === 'combined') return combinedCalcView(root, { key: p.state.key, state: p.state });
     if (p.kind === 'face') return faceCalcView(root, { n: p.state.n || p.state.rings.length, state: p.state });
     return runoutCalcView(root, { n: p.state.n || p.state.planes.length, state: p.state });

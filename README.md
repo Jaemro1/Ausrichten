@@ -18,6 +18,9 @@ Einfach auf Tablet/PC kopieren und im Browser öffnen (Chrome, Edge, Safari, Fir
 - **Rund- & Planlauf kombiniert**: Rundlauf-Ebenen und Planlauf-Messkreise am selben Bauteil, gemeinsamer Best Fit
   (Kippen wirkt auf beides, Schieben nur auf den Rundlauf), Priorität Rundlauf / ausgewogen / Planlauf,
   Anzeige der Rechtwinkligkeit Planfläche ↔ Achse (Bauteilfehler, nicht ausrichtbar)
+- **Rohr ausrichten**: variable Messtabelle Z × Winkel wie auf dem Zettel (Z 0 oben, in Z− abfahren, beliebige Z-Abstände,
+  3–12 Punkte pro Runde oder freie Winkel), Voreinstellungen Z oben / Bauteilhöhe / Ø / innen-außen, Zeilen im Raster erzeugen,
+  Ausreißer ausblenden, Auswertung wie Rundlauf (Schieben mit Backen, Kippen über 3 oder 4 Auflagen), Geradheit (Rest).
 - **Schieben mit 4 Backen**: Standard 0°/90°/180°/270°, einstellbar (45°/135°/… oder freier Startwinkel).
   Der Schiebeweg wird auf die zwei passenden Backen aufgeteilt (gegenüberliegende Backe lösen, Backe zustellen),
   mit Messuhr-Sollwert je Backe – in Anweisung, Polardiagramm und 3D.

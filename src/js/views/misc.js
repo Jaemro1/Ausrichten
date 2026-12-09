@@ -16,8 +16,9 @@ export function protocolsView(root) {
       return;
     }
     for (const p of items) {
-      const kind = p.kind === 'face' ? 'Planlauf' : p.kind === 'combined' ? 'Rund- & Planlauf' : 'Rundlauf';
+      const kind = p.kind === 'face' ? 'Planlauf' : p.kind === 'combined' ? 'Rund- & Planlauf' : p.kind === 'tube' ? 'Rohr' : 'Rundlauf';
       const cnt = p.kind === 'face' ? `${p.state.rings?.length || 0} Messkreis(e)`
+        : p.kind === 'tube' ? `${p.state.rows?.length || 0} Messhöhen`
         : p.kind === 'combined' ? `${p.state.planes?.length || 0} Ebene(n), ${p.state.rings?.length || 0} Messkreis(e)`
           : `${p.state.planes?.length || 0} Ebene(n)`;
       list.appendChild(h('div', { class: 'proto' },
@@ -108,6 +109,11 @@ export function helpView(root) {
       'Messdurchmesser eingeben, auf dem die Messuhr läuft. Messuhr von oben: höherer Wert = Fläche höher. Von unten wird automatisch umgerechnet.',
       'Mehrere Messkreise dürfen auf unterschiedlichen Höhen liegen (Absätze, Flansch) – es zählt nur die gemeinsame Schieflage.',
       'Auflagepunkte: Anordnung wählen (3, 4, 6, 8 Punkte oder mit festen Punkten). „Nur unterlegen“ rechnet nur positive Werte, „± um Mitte“ für Stellschrauben, die in beide Richtungen gehen.',
+    ),
+    sec('Rohr ausrichten',
+      'Für lange Rohre: Z 0 an der Oberkante setzen und das Rohr in Z− innen oder außen abfahren. Je Messhöhe eine Zeile in der Messtabelle, Spalten = Winkel (3, 4, 6, 8, 12 Punkte pro Runde oder freie Winkel).',
+      'In den Voreinstellungen Z an der Oberkante und die Bauteilhöhe angeben: Die Unterkante steht auf den Auflagen und ist der Drehpunkt beim Kippen. Z-Abstände dürfen beliebig sein; „Zeilen erzeugen“ legt die Zeilen im gewählten Schritt an.',
+      'Ausreißer (Bohrung, Schweißnaht) über „Punkte ausblenden“ antippen. „Geradheit (Rest)“ zeigt, wie stark das Rohr gekrümmt ist – das lässt sich nicht ausrichten.',
     ),
     sec('Rund- & Planlauf kombiniert',
       'Kippen über die Auflagepunkte verändert gleichzeitig die Neigung der Achse (Rundlauf) und der Planfläche (Planlauf). Schieben verändert nur den Rundlauf.',

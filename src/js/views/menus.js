@@ -11,6 +11,7 @@ const ART = {
     return `<ellipse cx="${60 + (i - (n - 1) / 2) * (n > 5 ? 1.2 : 2.5)}" cy="${y}" rx="20" ry="4" class="a-ring"/>`;
   }).join('')}<path d="M60 4 V88" class="a-axis"/></svg>`,
   ring: (n) => `<svg viewBox="0 0 120 90"><ellipse cx="60" cy="50" rx="52" ry="20" class="a-part"/>${Array.from({ length: n }, (_, i) => `<ellipse cx="60" cy="50" rx="${48 - i * (n > 2 ? 12 : 18)}" ry="${18 - i * (n > 2 ? 4.5 : 6.6)}" class="a-ring"/>`).join('')}</svg>`,
+  tube: `<svg viewBox="0 0 120 90"><ellipse cx="60" cy="84" rx="50" ry="5" class="a-table"/><rect x="44" y="76" width="6" height="6" class="a-gauge"/><rect x="70" y="76" width="6" height="6" class="a-gauge"/><path d="M46 6 L50 76 L74 76 L70 6 Z" class="a-part"/><ellipse cx="58" cy="6" rx="12" ry="3" class="a-top"/>${[16, 30, 44, 58, 70].map((y) => `<ellipse cx="${58 + y * 0.05}" cy="${y}" rx="12.5" ry="2.6" class="a-ring"/>`).join('')}<path d="M58 2 V88" class="a-axis"/><path d="M8 6 H40" class="a-fit"/><text x="8" y="16" class="a-txt">Z 0</text><rect x="86" y="30" width="22" height="14" rx="3" class="a-gauge"/><path d="M86 37 H72" class="a-tip"/><circle cx="97" cy="37" r="4" class="a-dial"/></svg>`,
   sup: `<svg viewBox="0 0 120 90"><ellipse cx="60" cy="72" rx="54" ry="12" class="a-table"/><path d="M14 46 L106 38 L106 50 L14 58 Z" class="a-part"/><rect x="20" y="58" width="14" height="10" class="a-gauge"/><rect x="20" y="52" width="14" height="6" class="a-shim"/><rect x="86" y="52" width="14" height="12" class="a-gauge"/><rect x="53" y="62" width="14" height="10" class="a-gauge"/></svg>`,
 };
 
@@ -26,6 +27,7 @@ export function homeView(root) {
       tile({ href: '#/rund', title: 'Ausrichten Rundlauf', sub: '1 Ebene · mehrere Ebenen · Rohr Best Fit – Schieben & Kippen', art: ART.rund }),
       tile({ href: '#/plan', title: 'Ausrichten Planlauf', sub: '1 oder mehrere Messkreise · Auflagepunkte · Unterlegen', art: ART.plan }),
       tile({ href: '#/kombi', title: 'Rund- & Planlauf kombiniert', sub: 'gemeinsamer Best Fit – Schieben & Kippen für beides', art: ART.combo }),
+      tile({ href: '#/rohr', title: 'Rohr ausrichten', sub: 'Messtabelle Z × Winkel · Z 0 oben · beliebig viele Messhöhen', art: ART.tube }),
     ),
     h('div', { class: 'tiles tiles-small' },
       tile({ href: '#/protokolle', title: 'Protokolle', sub: 'gespeicherte Messungen' }),
