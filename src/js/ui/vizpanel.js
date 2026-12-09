@@ -113,6 +113,17 @@ export function vizPanel({ tabs, model3d, title = 'Grafik' }) {
   return {
     el,
     refresh,
+    /** 3D-Bild für den PDF-Export (null, wenn keine Daten / kein WebGL) */
+    async snapshot3d(opts) {
+      const m = model3d();
+      if (!m) return null;
+      const sc = await ensureScene();
+      if (!sc) return null;
+      if (active !== '3d') sc.setModel(m);
+      return sc.snapshotHi(opts);
+    },
+    /** nach Wechsel des Farbschemas neu zeichnen */
+    refreshTheme() { if (scene) scene.refresh(); },
     setTabs(newTabs) {
       tabs = newTabs;
       if (!tabs.some((t) => t.id === active)) active = tabs[0].id;

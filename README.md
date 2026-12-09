@@ -33,7 +33,7 @@ Einfach auf Tablet/PC kopieren und im Browser öffnen (Chrome, Edge, Safari, Fir
   Tastenwiederholung für ⌫/±Schritt; berücksichtigt „Bewegung reduzieren“ (prefers-reduced-motion).
 - **Grafik**: 3D-Ansicht (Drehtisch, Bauteil, Best-Fit-Achse/-Ebene, Unterlagen) mit einstellbarer Überhöhung
   und animierter Korrektur; Polardiagramm, Abwicklung, Achsverlauf (Seitenansichten + Achsspur), Planlauf-Schnitt.
-- Protokolle speichern / exportieren / importieren, Drucken, Toleranz-Ampel, Einstellungen (Winkelrichtung, 0°-Lage).
+- Protokolle speichern / exportieren / importieren, PDF-Export (Ausrichtprotokoll mit Anweisung, Tabellen, 3D und Diagrammen), Toleranz-Ampel, Einstellungen (Winkelrichtung, 0°-Lage).
 
 ## Konventionen
 

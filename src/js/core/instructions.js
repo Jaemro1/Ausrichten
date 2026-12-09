@@ -136,7 +136,7 @@ export function combinedInstructions(res) {
       note: true,
       lines: [
         `Planfläche und Bauteilachse weichen um ${fmtNum(res.conflictPerMeter, 3)} mm/m von 90° ab. Rundlauf und Planlauf lassen sich deshalb nicht gleichzeitig auf null bringen.`,
-        `Berechnet ist ein Kompromiss (${res.priority === 'runout' ? 'Rundlauf vorrangig' : res.priority === 'face' ? 'Planlauf vorrangig' : 'ausgewogen'}). Priorität oben unter „Auswertung“ änderbar.`,
+        `Berechnet ist ein Kompromiss (${res.priority === 'runout' ? 'Rundlauf vorrangig' : res.priority === 'face' ? 'Planlauf vorrangig' : 'ausgewogen'}). Priorität unter „Voreinstellungen“ änderbar.`,
       ],
     });
   }

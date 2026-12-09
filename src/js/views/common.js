@@ -22,6 +22,19 @@ export function card(title, ...children) {
   return h('section', { class: 'card' }, title ? h('div', { class: 'card-head' }, typeof title === 'string' ? h('h3', {}, title) : title) : null, ...children);
 }
 
+/**
+ * Aufklappbare Karte (wie „Bauteil & Auftrag“). Der Auf/Zu-Zustand bleibt erhalten, auch wenn die Karte neu
+ * aufgebaut wird: state = { open: boolean } vom Aufrufer.
+ */
+export function foldCard(title, summary, state, ...children) {
+  const det = h('details', { class: 'card meta-card fold-card' },
+    h('summary', {}, h('h3', {}, title), summary ? h('span', { class: 'muted small fold-sum' }, summary) : null),
+    ...children);
+  det.open = !!state.open;
+  det.addEventListener('toggle', () => { state.open = det.open; });
+  return det;
+}
+
 export function tile({ href, title, sub, art, disabled = false, badge }) {
   return h(disabled ? 'div' : 'a', { class: 'tile' + (disabled ? ' disabled' : ''), href: disabled ? null : href },
     art ? h('div', { class: 'tile-art', html: art }) : null,
@@ -35,7 +48,7 @@ export function metaCard(meta, onChange) {
     h('label', { class: 'field' }, h('span', {}, label),
       h('input', { type: 'text', class: 'txt', value: meta[key] || '', placeholder: ph || '', oninput: (e) => { meta[key] = e.target.value; onChange(); } }));
   const det = h('details', { class: 'card meta-card' },
-    h('summary', {}, h('h3', {}, 'Bauteil & Auftrag'), h('span', { class: 'muted small' }, [meta.auftrag, meta.bauteil].filter(Boolean).join(' · ') || 'optional – für Protokoll / Druck')),
+    h('summary', {}, h('h3', {}, 'Bauteil & Auftrag'), h('span', { class: 'muted small' }, [meta.auftrag, meta.bauteil].filter(Boolean).join(' · ') || 'optional – für Protokoll / PDF')),
     h('div', { class: 'grid2' },
       f('auftrag', 'Auftrag / FA-Nr.'), f('bauteil', 'Bauteil / Zeichnung'),
       f('maschine', 'Maschine'), f('werker', 'Werker'),

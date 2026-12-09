@@ -7,18 +7,26 @@ import { DEG } from '../core/math.js';
 import { mm, deg } from '../core/format.js';
 import { vecToScreen, screenDir } from './orient.js';
 
-const COL = {
-  meas: 0xff8a00,
-  fit: 0x22d3ee,
-  after: 0x22c55e,
-  table: 0x2b323c,
-  slot: 0x151a20,
-  support: 0x8b95a3,
-  fixed: 0x5b6573,
-  shim: 0xfacc15,
-  shimNeg: 0xef4444,
-  part: 0x9fb3c8,
+// Farben je Farbschema. Die Szene liest das Schema bei jedem Neuaufbau (hell/dunkel wie die App).
+const DARK = {
+  meas: 0xff8a00, fit: 0x22d3ee, after: 0x22c55e,
+  table: 0x2b323c, slot: 0x151a20, support: 0x8b95a3, fixed: 0x5b6573,
+  shim: 0xfacc15, shimNeg: 0xef4444, part: 0x9fb3c8,
+  bg: 0x0d1117, ink: 0xffffff, line: 0x8090a0, edge: 0xc8d4e0, off: 0x8d9aab, dot: 0xffffff,
+  hemiSky: 0xdfe8ff, hemiGround: 0x20242a, hemi: 1.1, sun: 1.6, fill: 0.5,
+  partOpacity: 0.32, refOpacity: 0.07,
 };
+const LIGHT = {
+  meas: 0xe36f00, fit: 0x0891b2, after: 0x16a34a,
+  table: 0xd3dae2, slot: 0x9ba7b5, support: 0x6b7686, fixed: 0x9aa4b1,
+  shim: 0xeab308, shimNeg: 0xdc2626, part: 0x7f97b0,
+  bg: 0xf3f6f9, ink: 0x1f2937, line: 0x64748b, edge: 0x475569, off: 0x64748b, dot: 0x111827,
+  hemiSky: 0xffffff, hemiGround: 0x9aa4b1, hemi: 1.35, sun: 1.5, fill: 0.35,
+  partOpacity: 0.38, refOpacity: 0.12,
+};
+const COL = { ...DARK };
+const isLight = () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light';
+function applyPalette() { Object.assign(COL, isLight() ? LIGHT : DARK); }
 
 export function niceFactor(x) {
   if (!(x > 0) || !Number.isFinite(x)) return 1000;
@@ -37,7 +45,7 @@ export function createScene3D(container) {
   container.appendChild(labelRenderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0d1117);
+  scene.background = new THREE.Color(COL.bg);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 200);
   camera.position.set(4.2, 3.4, 5.2);
   const controls = new OrbitControls(camera, labelRenderer.domElement);
@@ -45,8 +53,9 @@ export function createScene3D(container) {
   controls.target.set(0, 0.8, 0);
   controls.addEventListener('change', () => render());
 
-  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x20242a, 1.1));
-  const dl = new THREE.DirectionalLight(0xffffff, 1.6);
+  const hemi = new THREE.HemisphereLight(COL.hemiSky, COL.hemiGround, COL.hemi);
+  scene.add(hemi);
+  const dl = new THREE.DirectionalLight(0xffffff, COL.sun);
   dl.position.set(4, 8, 5);
   scene.add(dl);
   const dl2 = new THREE.DirectionalLight(0x88aaff, 0.5);
@@ -125,7 +134,7 @@ export function createScene3D(container) {
 
   /** ausgeblendeter Messpunkt: grauer Drahtgitter-Oktaeder (nicht berechnet) */
   function offMark(pos, r) {
-    const m = new THREE.Mesh(new THREE.OctahedronGeometry(r * 1.8), new THREE.MeshBasicMaterial({ color: 0x8d9aab, transparent: true, opacity: 0.85, wireframe: true }));
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(r * 1.8), new THREE.MeshBasicMaterial({ color: COL.off, transparent: true, opacity: 0.85, wireframe: true }));
     m.position.copy(pos);
     content.add(m);
     return m;
@@ -166,7 +175,7 @@ export function createScene3D(container) {
       const major = a % 90 === 0;
       const p1 = W(Math.cos(a * DEG) * Rt * (major ? 0.9 : 0.95), Math.sin(a * DEG) * Rt * (major ? 0.9 : 0.95), 0.5);
       const p2 = W(Math.cos(a * DEG) * Rt, Math.sin(a * DEG) * Rt, 0.5);
-      lineOf([p1, p2], major ? 0xffffff : 0x8090a0, { opacity: major ? 0.9 : 0.5 });
+      lineOf([p1, p2], major ? COL.ink : COL.line, { opacity: major ? 0.9 : 0.5 });
       if (major) label(`${a}°`, W(Math.cos(a * DEG) * Rt * 1.08, Math.sin(a * DEG) * Rt * 1.08, 0), 'l3d-angle');
     }
   }
@@ -300,7 +309,7 @@ export function createScene3D(container) {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const shell = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: COL.part, metalness: 0.55, roughness: 0.35, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }));
+    const shell = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: COL.part, metalness: 0.55, roughness: 0.35, transparent: true, opacity: COL.partOpacity, side: THREE.DoubleSide, depthWrite: false }));
     content.add(shell);
     // Kanten unten/oben
     for (const z of [0, H]) {
@@ -311,11 +320,11 @@ export function createScene3D(container) {
         const x = c.x + R * Math.cos(phi * DEG), y = c.y + R * Math.sin(phi * DEG);
         pts.push(W(x, y, z + hb + lift(x, y)));
       }
-      lineOf(pts, 0xc8d4e0, { opacity: 0.7 });
+      lineOf(pts, COL.edge, { opacity: 0.7 });
     }
 
     // Tischachse
-    lineOf([W(0, 0, 0), W(0, 0, H * 1.18 + hb)], 0xffffff, { dashed: true, opacity: 0.8 });
+    lineOf([W(0, 0, 0), W(0, 0, H * 1.18 + hb)], COL.ink, { dashed: true, opacity: 0.8 });
     label('Tischachse', W(0, 0, H * 1.2 + hb), 'l3d-axis');
     // Best-Fit-Achse
     const bf = (z) => { const L = lineAt(z); return W(F * (1 - lam) * L.x, F * (1 - lam) * L.y, z + hb + lift0); };
@@ -342,7 +351,7 @@ export function createScene3D(container) {
       for (const q of p.points) {
         const rr = R + F * p._form(q.phi);
         const x = c.x + rr * Math.cos(q.phi * DEG), y = c.y + rr * Math.sin(q.phi * DEG);
-        sphere(W(x, y, p.z + hb + lift(x, y)), 0xffffff, ringR * 1.5);
+        sphere(W(x, y, p.z + hb + lift(x, y)), COL.dot, ringR * 1.5);
       }
       for (const q of p.excluded || []) {
         const x = c.x + R * Math.cos(q.phi * DEG), y = c.y + R * Math.sin(q.phi * DEG);
@@ -423,7 +432,7 @@ export function createScene3D(container) {
       for (const q of r.points) {
         const x = c.x + r.R * Math.cos(q.phi * DEG), y = c.y + r.R * Math.sin(q.phi * DEG);
         const h0 = r.fit ? r.sigma * (q.v - r.fit.c) : 0;
-        sphere(W(x, y, zf + hb + lift(x, y) + F * h0), 0xffffff, ringR * 1.6);
+        sphere(W(x, y, zf + hb + lift(x, y) + F * h0), COL.dot, ringR * 1.6);
       }
       for (const q of r.excluded || []) {
         const x = c.x + r.R * Math.cos(q.phi * DEG), y = c.y + r.R * Math.sin(q.phi * DEG);
@@ -483,13 +492,13 @@ export function createScene3D(container) {
     // Bezugsebene (waagerecht durch Flächenmitte)
     const cTop = bottom(0, 0) + Hp;
     const refGeo = new THREE.RingGeometry(0, D * 0.62 * U, 64, 1);
-    const ref = new THREE.Mesh(refGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+    const ref = new THREE.Mesh(refGeo, new THREE.MeshBasicMaterial({ color: COL.ink, transparent: true, opacity: COL.refOpacity, side: THREE.DoubleSide, depthWrite: false }));
     ref.rotation.x = -Math.PI / 2;
     ref.position.y = cTop * U + 0.002;
     content.add(ref);
     const refEdge = [];
     for (let i = 0; i <= 96; i++) { const ph = (360 * i) / 96; refEdge.push(W(D * 0.62 * Math.cos(ph * DEG), D * 0.62 * Math.sin(ph * DEG), cTop)); }
-    lineOf(refEdge, 0xffffff, { dashed: true, opacity: 0.6 });
+    lineOf(refEdge, COL.ink, { dashed: true, opacity: 0.6 });
     label('waagerecht', W(D * 0.62, 0, cTop), 'l3d-axis');
 
     // Best-Fit-Ebene = Oberfläche
@@ -527,7 +536,7 @@ export function createScene3D(container) {
       tubeOf(pts, col, ringR, true);
       for (const p of r.points) {
         const x = r.R * Math.cos(p.phi * DEG), y = r.R * Math.sin(p.phi * DEG);
-        sphere(W(x, y, bottom(x, y) + zFace + F * formAt(p.phi)), 0xffffff, ringR * 1.6);
+        sphere(W(x, y, bottom(x, y) + zFace + F * formAt(p.phi)), COL.dot, ringR * 1.6);
       }
       for (const p of r.excluded || []) {
         const x = r.R * Math.cos(p.phi * DEG), y = r.R * Math.sin(p.phi * DEG);
@@ -546,7 +555,7 @@ export function createScene3D(container) {
     // Normalen
     const c0 = W(0, 0, cTop);
     const nLen = Hp * 1.4;
-    lineOf([c0, W(0, 0, cTop + nLen)], 0xffffff, { dashed: true, opacity: 0.7 });
+    lineOf([c0, W(0, 0, cTop + nLen)], COL.ink, { dashed: true, opacity: 0.7 });
     const nrm = { x: -F * (1 - lam) * g.x, y: -F * (1 - lam) * g.y };
     const nl = Math.hypot(nrm.x, nrm.y, 1);
     tubeOf([c0, W((nrm.x / nl) * nLen, (nrm.y / nl) * nLen, cTop + nLen / nl)], COL.fit, 0.01);
@@ -556,7 +565,16 @@ export function createScene3D(container) {
     state.center = (hb + Hp * 0.5) * U;
   }
 
+  function applyTheme() {
+    applyPalette();
+    scene.background.set(COL.bg);
+    hemi.color.set(COL.hemiSky); hemi.groundColor.set(COL.hemiGround); hemi.intensity = COL.hemi;
+    dl.intensity = COL.sun; dl2.intensity = COL.fill;
+    container.classList.toggle('viz3d-light', isLight());
+  }
+
   function rebuild() {
+    applyTheme();
     disposeGroup(content);
     content = new THREE.Group();
     scene.add(content);
@@ -615,6 +633,65 @@ export function createScene3D(container) {
     snapshot() {
       render();
       return renderer.domElement.toDataURL('image/png');
+    },
+    /** Szene neu aufbauen (z. B. nach Wechsel des Farbschemas) */
+    refresh() { rebuild(); },
+    /**
+     * Hochauflösendes Bild für den PDF-Export, mit Beschriftungen ins Bild gezeichnet.
+     * Liefert ein Canvas; die Ansicht auf dem Bildschirm bleibt unverändert.
+     */
+    snapshotHi({ width = 1500, height = 1000 } = {}) {
+      rebuild(); // aktuelles Farbschema übernehmen
+      const oldSize = new THREE.Vector2();
+      renderer.getSize(oldSize);
+      const oldRatio = renderer.getPixelRatio();
+      const oldAspect = camera.aspect;
+      renderer.setPixelRatio(1);
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      const out = document.createElement('canvas');
+      out.width = width; out.height = height;
+      const x = out.getContext('2d');
+      x.drawImage(renderer.domElement, 0, 0, width, height);
+      // Beschriftungen (sonst HTML-Overlay) ins Bild zeichnen
+      const light = isLight();
+      const colors = light
+        ? { 'l3d-meas': '#c25e00', 'l3d-fit': '#0e7490', 'l3d-after': '#15803d', 'l3d-shim': '#a16207', 'l3d-neg': '#b91c1c', '': '#1f2937' }
+        : { 'l3d-meas': '#ff8a00', 'l3d-fit': '#22d3ee', 'l3d-after': '#22c55e', 'l3d-shim': '#facc15', 'l3d-neg': '#ef4444', '': '#e8eef5' };
+      const fs = Math.round(height / 52);
+      x.font = `600 ${fs}px Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
+      x.textBaseline = 'middle';
+      const v = new THREE.Vector3();
+      content.traverse((o) => {
+        if (!o.isCSS2DObject || !o.element) return;
+        o.getWorldPosition(v).project(camera);
+        if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;
+        const px = ((v.x + 1) / 2) * width, py = ((1 - v.y) / 2) * height;
+        const t = o.element.textContent;
+        const cls = [...o.element.classList].find((c) => colors[c]) || '';
+        const angle = o.element.classList.contains('l3d-angle');
+        const w = x.measureText(t).width + fs * 0.9, hh = fs * 1.5;
+        if (!angle) {
+          x.fillStyle = light ? 'rgba(255,255,255,.9)' : 'rgba(13,17,23,.82)';
+          x.strokeStyle = light ? 'rgba(15,23,42,.18)' : 'rgba(255,255,255,.18)';
+          x.lineWidth = 1;
+          x.beginPath();
+          if (x.roundRect) x.roundRect(px - w / 2, py - hh / 2, w, hh, fs * 0.35); else x.rect(px - w / 2, py - hh / 2, w, hh);
+          x.fill(); x.stroke();
+        }
+        x.fillStyle = angle ? (light ? '#334155' : '#cbd5e1') : colors[cls];
+        x.textAlign = 'center';
+        x.fillText(t, px, py);
+      });
+      // zurück
+      renderer.setPixelRatio(oldRatio);
+      renderer.setSize(oldSize.x, oldSize.y, false);
+      camera.aspect = oldAspect;
+      camera.updateProjectionMatrix();
+      render();
+      return out;
     },
     resize,
     dispose() {

@@ -106,7 +106,8 @@ h4 { margin: 0 0 8px; font-size: 1rem; }
 /* Karten */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.meta-card summary { display: flex; align-items: baseline; gap: 12px; cursor: pointer; list-style: none; }
+.meta-card summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; cursor: pointer; list-style: none; }
+.fold-sum { min-width: 0; overflow-wrap: anywhere; }
 .meta-card summary::-webkit-details-marker { display: none; }
 .meta-card summary::before { content: '▸'; color: var(--muted); }
 .meta-card[open] summary::before { content: '▾'; }
@@ -271,6 +272,16 @@ h1 { overflow-wrap: break-word; hyphens: auto; }
 .l3d-sup { color: #cbd5e1; }
 .l3d-angle { background: transparent; border: 0; color: #cbd5e1; font-size: 13px; }
 .l3d-axis { color: #cbd5e1; }
+/* Helles 3D-Schema (folgt dem Farbschema der App) */
+:root[data-theme="light"] .viz3d { background: #f3f6f9; }
+.viz3d-light .l3d { color: #1f2937; background: rgba(255, 255, 255, .88); border-color: rgba(15, 23, 42, .15); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+.viz3d-light .l3d-meas { color: #c25e00; border-color: rgba(227, 111, 0, .45); }
+.viz3d-light .l3d-fit { color: #0e7490; border-color: rgba(8, 145, 178, .45); }
+.viz3d-light .l3d-after { color: #15803d; border-color: rgba(22, 163, 74, .5); }
+.viz3d-light .l3d-shim { color: #a16207; border-color: rgba(234, 179, 8, .6); }
+.viz3d-light .l3d-neg { color: #b91c1c; border-color: rgba(220, 38, 38, .5); }
+.viz3d-light .l3d-sup, .viz3d-light .l3d-axis { color: #334155; }
+.viz3d-light .l3d-angle { color: #334155; background: transparent; box-shadow: none; }
 .viz-2d { overflow-x: auto; }
 .polar-wrap { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(200px, 300px); gap: 16px; align-items: start; }
 @media (max-width: 700px) { .polar-wrap { grid-template-columns: 1fr; } }

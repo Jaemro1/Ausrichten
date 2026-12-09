@@ -2,6 +2,7 @@
 import { h, clear, segmented, icon, debounce, toast, ask } from '../ui/dom.js';
 import { numField, Keypad } from '../ui/numfield.js';
 import { vizPanel } from '../ui/vizpanel.js';
+import { exportPdf, readKpis, readTable, svgToImage } from '../ui/pdf.js';
 import { jawSelector } from '../ui/jawSelector.js';
 import { supportsEditor, supportsResult, defaultSupportState } from '../ui/supportsEditor.js';
 import { measureCard, updateCard, newPlane, newRing, nextId } from '../ui/measureCards.js';
@@ -11,7 +12,7 @@ import { DEG } from '../core/math.js';
 import { mm, deg, fmtNum, UNITS } from '../core/format.js';
 import { getSettings, setSettings, loadDraft, saveDraft, clearDraft, saveProtocol } from '../core/store.js';
 import { polarChart, unrolledChart, axisCharts, faceSection } from '../viz/charts.js';
-import { pageHeader, actionBtn, card, metaCard, instructionsView, kpi, beforeAfter, tolBadge, printHeader } from './common.js';
+import { pageHeader, actionBtn, card, foldCard, metaCard, instructionsView, kpi, beforeAfter, tolBadge, printHeader } from './common.js';
 
 export const MAX_PLANES = 15, MAX_RINGS = 6;
 export const COMBINED_PRESETS = {
@@ -75,6 +76,19 @@ export function combinedCalcView(root, params) {
   const right = h('div', { class: 'col-out' });
   const kpiBox = h('div', { class: 'kpis' });
   const instrBox = h('div');
+  // Auf/Zu-Zustand der aufklappbaren Karten bleibt beim Neuaufbau erhalten
+  const ui = { preset: { open: false }, todo: { open: false } };
+  const presetSummary = () => [PRIORITIES[st.priority]?.label, COMBINED_STRATEGIES[st.strategy], st.criterion === 'minimax' ? 'Minimax' : 'Gauß', UNITS[getSettings().unit].label].filter(Boolean).join(' · ');
+  const todoSum = h('span', { class: 'muted small fold-sum' }, '');
+  const todoCard = foldCard('Was ist zu tun?', null, ui.todo, instrBox);
+  todoCard.querySelector('summary').appendChild(todoSum);
+  const updateSummaries = (steps) => {
+    const ps = left.querySelector('.fold-card .fold-sum');
+    if (ps) ps.textContent = presetSummary();
+    const first = steps && steps.find((x) => !x.note);
+    todoSum.textContent = !steps || !steps.length ? 'erscheint nach der Eingabe'
+      : `${steps.length} Schritt${steps.length === 1 ? '' : 'e'}` + (first ? ` · ${first.title}${first.big ? ': ' + first.big : ''}` : '');
+  };
   const supBox = h('div');
   const tableBox = h('div', { class: 'table-wrap' });
   const cards = new Map();
@@ -169,7 +183,7 @@ export function combinedCalcView(root, params) {
         h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { st = newCombinedState(key); restored = false; changed(true); } }, 'Neu beginnen')));
     }
     left.appendChild(metaCard(st.meta, () => persist()));
-    left.appendChild(card('Auswertung',
+    left.appendChild(foldCard('Voreinstellungen', presetSummary(), ui.preset,
       h('div', { class: 'grid2' },
         h('div', { class: 'field span2' }, h('span', {}, 'Priorität'),
           segmented(Object.entries(PRIORITIES).map(([k, v]) => [k, v.label]), st.priority, (v) => { st.priority = v; changed(); }, { small: true })),
@@ -234,6 +248,7 @@ export function combinedCalcView(root, params) {
     st.rings.forEach((r, i) => updateCard(cards.get(r.id), r, res.rings[i], 'face'));
     if (!res.ok) {
       kpiBox.appendChild(h('div', { class: 'empty' }, res.message));
+      updateSummaries(null);
       vizRefresh();
       return;
     }
@@ -244,7 +259,9 @@ export function combinedCalcView(root, params) {
       res.strategy !== 'shift' ? kpi('Kippen', `${fmtNum(res.tPerMeter, 3)} mm/m`, `Seite ${deg(res.tAngle)} anheben`, 'accent') : null,
       res.conflictPerMeter !== null ? kpi('Rechtwinkligkeit Fläche ↔ Achse', `${fmtNum(res.conflictPerMeter, 3)} mm/m`, 'Bauteilfehler – nicht ausrichtbar', res.conflictPerMeter > 0.01 ? 'warnk' : '') : null,
     );
-    instrBox.appendChild(instructionsView(combinedInstructions(res)));
+    const steps = combinedInstructions(res);
+    instrBox.appendChild(instructionsView(steps));
+    updateSummaries(steps);
     if (res.supports && res.strategy !== 'shift') supBox.appendChild(card('Auflagepunkte – Verstellung', supportsResult(res.supports)));
     const rows = [
       ...res.planes.map((p) => h('tr', { class: p.valid ? '' : 'muted' },
@@ -277,8 +294,33 @@ export function combinedCalcView(root, params) {
       st.protocolId = saveProtocol(st, name).id;
       toast('Gespeichert');
     }),
-    actionBtn('print', 'Drucken', () => { Keypad.close(); window.print(); }),
+    actionBtn('pdf', 'PDF-Export', () => pdfExport()),
   ];
+  function pdfExport() {
+    Keypad.close();
+    if (!res || !res.ok) { toast('Erst Messwerte eingeben'); return; }
+    const sup = readTable(supBox.querySelector('table'));
+    exportPdf({
+      title, kind: 'Rund- und Planlauf', meta: st.meta,
+      kpis: readKpis(kpiBox),
+      steps: combinedInstructions(res),
+      tables: [sup && { title: 'Auflagepunkte – Verstellung', ...sup }, { title: 'Übersicht Messungen', ...readTable(tableBox.querySelector('table')) }].filter(Boolean),
+      figures: async () => {
+        const list = [async () => {
+          const s3 = await viz.snapshot3d({ width: 1500, height: 1000 });
+          return s3 && { title: '3D-Ansicht – Abweichungen überhöht', img: s3, w: s3.width, h: s3.height, maxH: 340 };
+        }];
+        for (const x of items()) {
+          const p = x.it, isRun = x.kind === 'runout';
+          list.push(async () => ({ ...(await svgToImage(polarChart({ points: p.points, excluded: p.excluded, fitted: p.fit.fitted, c: p.fit.c, after: p.after, cAfter: p.fit.c, high: p.fit.highDeg, jaws: isRun && res.strategy !== 'tilt' ? res.jaws : null }))),
+            title: isRun ? `${p.name} · Rundlauf · z = ${fmtNum(p.z, 0)} mm` : `${p.name} · Planlauf · Ø ${fmtNum(p.R * 2, 0)} mm`, maxH: 250, half: true }));
+        }
+        return list;
+      },
+      afterFigures: () => viz.refreshTheme(),
+    });
+  }
+
   let ph = printHeader(title, st.meta);
   const onBeforePrint = () => { const n2 = printHeader(title, st.meta); ph.replaceWith(n2); ph = n2; };
   window.addEventListener('beforeprint', onBeforePrint);
@@ -287,7 +329,7 @@ export function combinedCalcView(root, params) {
     ph,
     h('div', { class: 'calc-grid' }, left, h('div', { class: 'col-out-wrap' }, right)),
   );
-  right.append(card('Ergebnis', kpiBox), card('Was ist zu tun?', instrBox), supBox, viz.el, card('Übersicht Messungen', tableBox));
+  right.append(card('Ergebnis', kpiBox), supBox, viz.el, card('Übersicht Messungen', tableBox), todoCard);
   renderInputs();
   updateResults();
   return () => { viz.dispose(); Keypad.close(); window.removeEventListener('beforeprint', onBeforePrint); };

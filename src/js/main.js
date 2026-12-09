@@ -18,6 +18,10 @@ if (isIOS) {
   document.documentElement.classList.add('ios');
 }
 
+// downloads-Fähigkeit (PDF-Export) früh anfragen, damit sie beim Klick bereitsteht
+import { warmUpDownloads } from './ui/pdf.js';
+setTimeout(() => warmUpDownloads(), 0);
+
 // iOS Safari zeigt :active (Drück-Feedback) nur, wenn ein Touch-Listener existiert
 document.addEventListener('touchstart', () => {}, { passive: true });
 

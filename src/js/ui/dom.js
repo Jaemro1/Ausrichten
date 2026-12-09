@@ -110,6 +110,7 @@ export function icon(name) {
     help: 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',
     home: 'M3 11l9-8 9 8M5 10v10h14V10',
     play: 'M7 4l13 8-13 8z',
+    pdf: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6M9 9h2',
     keypad: 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM10 16h4v4h-4z',
   };
   const el = document.createElementNS(svgNS, 'svg');
