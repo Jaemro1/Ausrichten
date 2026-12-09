@@ -103,10 +103,10 @@ export function supportsResult(res, { title = 'Auflagepunkte verstellen' } = {})
   const hasTurns = res.items.some((i) => i.turns !== null);
   return h('div', { class: 'sup-result' },
     h('div', { class: 'sup-result-grid' },
-      h('table', { class: 'tbl' },
+      h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },
         h('thead', {}, h('tr', {}, h('th', {}, 'Punkt'), h('th', {}, 'Winkel'), h('th', {}, 'Radius'), h('th', {}, 'Δh [mm]'), h('th', {}, 'Aktion'), hasTurns ? h('th', {}, 'Schraube') : null)),
         h('tbody', {}, rows),
-      ),
+      )),
       h('div', { class: 'sup-mini' }, supportMini(res.items, res)),
     ),
     res.note ? h('div', { class: 'note warn' }, res.note) : null,

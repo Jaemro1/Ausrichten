@@ -8,6 +8,16 @@ import { faceCalcView } from './views/faceCalc.js';
 import { supportCalcView } from './views/supportCalc.js';
 import { protocolsView, settingsView, helpView } from './views/misc.js';
 
+// iOS Safari zoomt beim Antippen von Eingabefeldern mit Schrift < 16 px automatisch hinein und bleibt dann
+// breiter als das Display. maximum-scale=1 verhindert nur dieses Auto-Zoomen – Zwei-Finger-Zoom bleibt auf iOS erlaubt.
+// (Nur auf iOS setzen: auf Android würde es den Zwei-Finger-Zoom sperren.)
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (isIOS) {
+  const vp = document.querySelector('meta[name="viewport"]');
+  if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1';
+  document.documentElement.classList.add('ios');
+}
+
 // iOS Safari zeigt :active (Drück-Feedback) nur, wenn ein Touch-Listener existiert
 document.addEventListener('touchstart', () => {}, { passive: true });
 

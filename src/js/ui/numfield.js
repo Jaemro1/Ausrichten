@@ -107,7 +107,7 @@ export function focusNext(input, dir = 1) {
   const next = list[i + dir];
   if (next) {
     next.focus();
-    next.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+    if (!keypadActive()) next.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }); // mit Tastatur: Keypad.open scrollt über die Tastatur
   } else {
     input.blur();
     Keypad.close();
@@ -278,7 +278,17 @@ export const Keypad = (() => {
       measure();
       sy.to(0, OPEN); // auch mitten im Schließen: Feder kehrt mit aktueller Geschwindigkeit um
     }
-    requestAnimationFrame(() => input.scrollIntoView({ block: 'center', behavior: scrollBehavior() }));
+    requestAnimationFrame(() => revealAboveKeypad(input));
+  }
+
+  /** Aktives Feld in die Mitte des sichtbaren Bereichs ÜBER der Tastatur scrollen (nicht der ganzen Seite). */
+  function revealAboveKeypad(input) {
+    const r = input.getBoundingClientRect();
+    const visible = window.innerHeight - (sheetH - 24);
+    const want = visible / 2;
+    const cur = r.top + r.height / 2;
+    if (cur > 8 + r.height && cur < visible - r.height - 8) return; // schon gut sichtbar
+    window.scrollBy({ top: cur - want, behavior: scrollBehavior() });
   }
 
   function close({ velocity } = {}) {
