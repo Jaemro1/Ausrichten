@@ -245,7 +245,6 @@ export function faceCalcView(root, params) {
     exportPdf({
       title, kind: 'Planlauf', meta: st.meta,
       kpis: readKpis(kpiBox),
-      steps: faceInstructions(res),
       tables: [sup && { title: 'Auflagepunkte – Verstellung', ...sup }, { title: 'Übersicht Messkreise', ...readTable(tableBox.querySelector('table')) }].filter(Boolean),
       figures: async () => {
         const list = [async () => {

@@ -267,7 +267,6 @@ export function runoutCalcView(root, params) {
     exportPdf({
       title, kind: 'Rundlauf', meta: st.meta,
       kpis: readKpis(kpiBox),
-      steps: runoutInstructions(res),
       tables: [sup && { title: 'Auflagepunkte – Verstellung', ...sup }, { title: 'Übersicht Ebenen', ...readTable(tableBox.querySelector('table')) }].filter(Boolean),
       figures: async () => {
         const list = [async () => {

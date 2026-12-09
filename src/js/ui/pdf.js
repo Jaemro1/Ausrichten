@@ -266,15 +266,21 @@ const txt = (v) => (typeof v === 'string' ? v : v && v.textContent != null ? v.t
 
 /** Kennzahlen aus einer .kpis-Box */
 export function readKpis(box) {
+  const num = (el) => (el ? el.firstChild?.textContent || el.textContent : '').replace(/\s*mm\s*$/, '').trim();
   return [...box.querySelectorAll('.kpi')].map((k) => {
     const v = k.querySelector('.kpi-v');
     const ba = v && v.querySelector('.ba');
-    return {
-      l: k.querySelector('.kpi-l')?.textContent || '',
-      v: ba ? `${ba.querySelector('.ba-before')?.textContent} mm jetzt → ${ba.querySelector('.ba-after')?.textContent} mm nach dem Ausrichten` + (ba.querySelector('.tol') ? ` (${ba.querySelector('.tol').textContent})` : '') : v?.textContent || '',
-      s: k.querySelector('.kpi-s')?.textContent || '',
-      accent: k.classList.contains('accent'),
-    };
+    const sub = k.querySelector('.kpi-s')?.textContent || '';
+    if (ba) {
+      const tol = ba.querySelector('.tol');
+      return {
+        l: k.querySelector('.kpi-l')?.textContent || '',
+        v: `${num(ba.querySelector('.ba-before'))} → ${num(ba.querySelector('.ba-after'))} mm` + (tol ? ` (${tol.textContent})` : ''),
+        s: 'jetzt gemessen → nach dem Ausrichten' + (sub ? ' · ' + sub : ''),
+        accent: false,
+      };
+    }
+    return { l: k.querySelector('.kpi-l')?.textContent || '', v: v?.textContent || '', s: sub, accent: k.classList.contains('accent') };
   });
 }
 

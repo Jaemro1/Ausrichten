@@ -303,7 +303,6 @@ export function combinedCalcView(root, params) {
     exportPdf({
       title, kind: 'Rund- und Planlauf', meta: st.meta,
       kpis: readKpis(kpiBox),
-      steps: combinedInstructions(res),
       tables: [sup && { title: 'Auflagepunkte – Verstellung', ...sup }, { title: 'Übersicht Messungen', ...readTable(tableBox.querySelector('table')) }].filter(Boolean),
       figures: async () => {
         const list = [async () => {
