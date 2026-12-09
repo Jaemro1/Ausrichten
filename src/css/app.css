@@ -242,10 +242,16 @@ h1 { overflow-wrap: break-word; hyphens: auto; }
 .sup-wrap, .sup-result-grid { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 14px; align-items: start; margin-bottom: 12px; }
 @media (max-width: 560px) { .sup-wrap, .sup-result-grid { grid-template-columns: minmax(0, 1fr); } .sup-mini { max-width: 180px; margin: 0 auto; } }
 .sup-rows { display: flex; flex-direction: column; gap: 8px; }
-.sup-row { display: grid; grid-template-columns: 30px 1fr 1fr auto auto; gap: 8px; align-items: center; }
-@media (max-width: 560px) { .sup-row { grid-template-columns: 22px 1fr 1fr 30px 44px; gap: 6px; } .sup-row .field.inline > span, .sup-row .chk .chk-t { display: none; } }
-.sup-row .field.inline > span { min-width: 0; font-size: .75rem; }
-.sup-row input.num { min-height: 42px; }
+.sup-row { display: grid; grid-template-columns: 44px minmax(64px, 1fr) minmax(64px, 1fr) 64px 46px; gap: 8px; align-items: center; }
+.sup-row > * { min-width: 0; }
+.sup-head { font-size: .75rem; font-weight: 600; color: var(--muted); align-items: end; margin-bottom: -2px; }
+.sup-head > span { line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.sup-head .hd-s { display: none; }
+.sup-head > span:first-child, .sup-head .sup-h-adj { text-align: center; }
+.sup-row input.num { min-height: 44px; width: 100%; padding: 0 10px; }
+.sup-chk { justify-content: center; min-height: 44px; }
+.sup-chk input { width: 22px; height: 22px; }
+@media (max-width: 560px) { .sup-row { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 44px 44px; gap: 6px; } .sup-head .hd-l { display: none; } .sup-head .hd-s { display: inline; } }
 .sup-lbl { font-weight: 800; font-size: 1.1rem; color: var(--warn); text-align: center; }
 .mini-table { fill: #2b323c; stroke: #45505e; }
 .mini-part { fill: rgba(159, 179, 200, .15); stroke: #9fb3c8; }
@@ -467,3 +473,4 @@ input.num.jaw-free { width: 110px; min-height: 40px; }
   .chart .table-rect { fill: #bbb; }
   .chart .meas { fill: none; }
 }
+.sup-editor > .field-label:first-child { margin-top: 8px; }

@@ -19,7 +19,7 @@ export function supportsEditor(st, onChange, o = {}) {
   const render = () => {
     clear(el);
     const autoR = o.autoRadius ? o.autoRadius() : 250;
-    const tplSel = h('div', { class: 'chips' },
+    const tplSel = h('div', { class: 'chips chips-sm' },
       SUPPORT_TEMPLATES.map((t) => h('button', {
         type: 'button', class: 'chip' + (st.template === t.id ? ' on' : ''),
         onclick: () => { st.template = t.id; st.list = makeSupports(t.id); render(); onChange(); },
@@ -36,15 +36,17 @@ export function supportsEditor(st, onChange, o = {}) {
           segmented([['shim', 'Nur unterlegen'], ['sym', '± um Mitte']], st.mode, (v) => { st.mode = v; onChange(); }, { small: true })),
       ),
     );
-    const rows = h('div', { class: 'sup-rows' });
+    const hd = (long, short, cls = '') => h('span', { class: cls }, h('span', { class: 'hd-l' }, long), h('span', { class: 'hd-s' }, short));
+    // Tabelle: Spaltenköpfe einmal oben, Zeilen nur mit Eingabefeldern (passt auch auf schmale Displays)
+    const rows = h('div', { class: 'sup-rows' },
+      h('div', { class: 'sup-row sup-head', 'aria-hidden': 'true' },
+        hd('Punkt', 'Pkt.'), hd('Winkel [°]', 'Winkel °'), hd('Radius [mm]', 'Radius'), hd('verstellbar', 'verst.', 'sup-h-adj'), h('span', {}, '')));
     st.list.forEach((p, i) => {
       rows.appendChild(h('div', { class: 'sup-row' },
         h('span', { class: 'sup-lbl' }, p.label),
-        h('label', { class: 'field inline' }, h('span', {}, 'Winkel'),
-          numField({ kind: 'angle', value: p.angle, label: `Auflage ${p.label} Winkel`, onChange: (v) => { if (Number.isFinite(v)) { p.angle = v; drawMini(); onChange(); } } })),
-        h('label', { class: 'field inline' }, h('span', {}, 'Radius'),
-          numField({ kind: 'mm', value: p.radius, placeholder: 'auto', label: `Auflage ${p.label} Radius`, onChange: (v) => { p.radius = v; onChange(); } })),
-        h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: p.adjustable, onchange: (e) => { p.adjustable = e.target.checked; st.template = 'custom'; drawMini(); onChange(); } }), h('span', { class: 'chk-t' }, 'verstellbar')),
+        numField({ kind: 'angle', value: p.angle, label: `Auflage ${p.label} Winkel`, onChange: (v) => { if (Number.isFinite(v)) { p.angle = v; drawMini(); onChange(); } } }),
+        numField({ kind: 'mm', value: p.radius, placeholder: `${fmtNum(st.radius || autoR, 0)}`, label: `Auflage ${p.label} Radius`, onChange: (v) => { p.radius = v; onChange(); } }),
+        h('label', { class: 'chk sup-chk', title: 'verstellbar' }, h('input', { type: 'checkbox', checked: p.adjustable, 'aria-label': `Auflage ${p.label} verstellbar`, onchange: (e) => { p.adjustable = e.target.checked; st.template = 'custom'; drawMini(); onChange(); } })),
         h('button', { type: 'button', class: 'btn btn-icon', title: 'Entfernen', disabled: st.list.length <= 2,
           onclick: () => { st.list.splice(i, 1); st.list = relabel(st.list); st.template = 'custom'; render(); onChange(); } }, icon('trash')),
       ));
