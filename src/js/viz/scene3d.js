@@ -7,24 +7,69 @@ import { DEG } from '../core/math.js';
 import { mm, deg } from '../core/format.js';
 import { vecToScreen, screenDir } from './orient.js';
 
-const COL = {
-  meas: 0xff8a00,
-  fit: 0x22d3ee,
-  after: 0x22c55e,
-  table: 0x2b323c,
-  slot: 0x151a20,
-  support: 0x8b95a3,
-  fixed: 0x5b6573,
-  shim: 0xfacc15,
-  shimNeg: 0xef4444,
-  part: 0x9fb3c8,
+// Farben je Farbschema. Die Szene liest das Schema bei jedem Neuaufbau (hell/dunkel wie die App).
+const DARK = {
+  meas: 0xff8a00, fit: 0x22d3ee, after: 0x22c55e,
+  table: 0x2b323c, slot: 0x151a20, support: 0x8b95a3, fixed: 0x5b6573,
+  shim: 0xfacc15, shimNeg: 0xef4444, part: 0x9fb3c8,
+  bg: 0x0d1117, ink: 0xffffff, line: 0x8090a0, edge: 0xc8d4e0, off: 0x8d9aab, dot: 0xffffff,
+  hemiSky: 0xdfe8ff, hemiGround: 0x20242a, hemi: 1.1, sun: 1.6, fill: 0.5,
+  partOpacity: 0.32, refOpacity: 0.07,
 };
+const LIGHT = {
+  meas: 0xe36f00, fit: 0x0891b2, after: 0x16a34a,
+  table: 0xd3dae2, slot: 0x9ba7b5, support: 0x6b7686, fixed: 0x9aa4b1,
+  shim: 0xeab308, shimNeg: 0xdc2626, part: 0x7f97b0,
+  bg: 0xf3f6f9, ink: 0x1f2937, line: 0x64748b, edge: 0x475569, off: 0x64748b, dot: 0x111827,
+  hemiSky: 0xffffff, hemiGround: 0x9aa4b1, hemi: 1.35, sun: 1.5, fill: 0.35,
+  partOpacity: 0.38, refOpacity: 0.12,
+};
+const COL = { ...DARK };
+const isLight = () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light';
+function applyPalette() { Object.assign(COL, isLight() ? LIGHT : DARK); }
 
 export function niceFactor(x) {
   if (!(x > 0) || !Number.isFinite(x)) return 1000;
   const p = 10 ** Math.floor(Math.log10(x));
   const f = x / p;
   return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+}
+
+/** Wichtigkeit einer Beschriftung beim Entzerren (höher = bleibt eher an ihrem Platz) */
+function labelPriority(el) {
+  const c = el.classList;
+  if (c.contains('l3d-angle')) return 0;
+  if (c.contains('l3d-axis')) return 1;
+  if (c.contains('l3d-shim') || c.contains('l3d-neg') || c.contains('l3d-after') || c.contains('l3d-sup')) return 3;
+  return 2;
+}
+
+/**
+ * Überlappende Beschriftungen entzerren: wichtige zuerst platzieren, die übrigen nach oben/unten schieben,
+ * unwichtige (Winkel, Achsen) notfalls ausblenden. items: [{ x, y, w, h, pri }] (Mitte, Pixel).
+ * Liefert je Item den Versatz dy oder null (ausblenden).
+ */
+export function declutterLabels(items, gap = 2, bounds = null) {
+  const order = items.map((it, i) => i).sort((a, b) => items[b].pri - items[a].pri || a - b);
+  const placed = [];
+  const out = new Array(items.length).fill(0);
+  const hits = (r) => placed.some((q) => r.x1 < q.x2 + gap && r.x2 > q.x1 - gap && r.y1 < q.y2 + gap && r.y2 > q.y1 - gap);
+  const inside = (r) => !bounds || (r.x1 >= 0 && r.y1 >= 0 && r.x2 <= bounds.w && r.y2 <= bounds.h);
+  for (const i of order) {
+    const it = items[i];
+    // Kandidaten: erst senkrecht verschieben, dann auch seitlich – kleine Wege zuerst
+    const cands = [];
+    const ks = it.pri >= 3 ? [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6] : [0, 1, -1, 2, -2]; // Ebenen-Beschriftungen nicht weit weg von ihrer Höhe
+    for (const k of ks) for (const f of [0, -0.6, 0.6]) cands.push([f * it.w, k * (it.h + gap)]);
+    cands.sort((a, b) => Math.hypot(a[0], a[1] * 1.5) - Math.hypot(b[0], b[1] * 1.5));
+    let done = false;
+    for (const [dx, dy] of it.pri < 2 ? [[0, 0]] : cands) { // Winkel/Achsen nicht verschieben, nur ausblenden
+      const r = { x1: it.x + dx - it.w / 2, x2: it.x + dx + it.w / 2, y1: it.y + dy - it.h / 2, y2: it.y + dy + it.h / 2 };
+      if (!hits(r) && inside(r)) { placed.push(r); out[i] = { dx, dy }; done = true; break; }
+    }
+    if (!done) out[i] = it.pri >= 3 ? { dx: 0, dy: 0 } : null;
+  }
+  return out;
 }
 
 export function createScene3D(container) {
@@ -37,7 +82,7 @@ export function createScene3D(container) {
   container.appendChild(labelRenderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0d1117);
+  scene.background = new THREE.Color(COL.bg);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 200);
   camera.position.set(4.2, 3.4, 5.2);
   const controls = new OrbitControls(camera, labelRenderer.domElement);
@@ -45,8 +90,9 @@ export function createScene3D(container) {
   controls.target.set(0, 0.8, 0);
   controls.addEventListener('change', () => render());
 
-  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x20242a, 1.1));
-  const dl = new THREE.DirectionalLight(0xffffff, 1.6);
+  const hemi = new THREE.HemisphereLight(COL.hemiSky, COL.hemiGround, COL.hemi);
+  scene.add(hemi);
+  const dl = new THREE.DirectionalLight(0xffffff, COL.sun);
   dl.position.set(4, 8, 5);
   scene.add(dl);
   const dl2 = new THREE.DirectionalLight(0x88aaff, 0.5);
@@ -74,6 +120,30 @@ export function createScene3D(container) {
   function render() {
     renderer.render(scene, camera);
     labelRenderer.render(scene, camera);
+    declutterDom();
+  }
+
+  // Beschriftungen auf dem Bildschirm entzerren (CSS2DRenderer setzt die Position bei jedem Rendern neu)
+  function declutterDom() {
+    const els = [];
+    content.traverse((o) => { if (o.isCSS2DObject && o.element && o.element.style.display !== 'none') els.push(o.element); });
+    if (els.length < 2) return;
+    const base = labelRenderer.domElement.getBoundingClientRect();
+    els.forEach((el) => { el.style.visibility = ''; });
+    // am Rand abgeschnittene Beschriftungen zuerst nach innen ziehen, dann Überlappungen auflösen
+    const clamp = (c, size, lim) => Math.min(lim - 2 - size / 2, Math.max(2 + size / 2, c));
+    const items = els.map((el) => {
+      const r = el.getBoundingClientRect();
+      const x0 = r.left - base.left + r.width / 2, y0 = r.top - base.top + r.height / 2;
+      const x = clamp(x0, r.width, base.width), y = clamp(y0, r.height, base.height);
+      return { x, y, w: r.width, h: r.height, pri: labelPriority(el), dx: x - x0, dy0: y - y0 };
+    });
+    declutterLabels(items, 2, { w: base.width, h: base.height }).forEach((d, i) => {
+      if (d === null) { els[i].style.visibility = 'hidden'; return; }
+      const it = items[i];
+      const tx = it.dx + d.dx, ty = it.dy0 + d.dy;
+      if (tx || ty) els[i].style.transform += ` translate(${Math.round(tx)}px, ${Math.round(ty)}px)`;
+    });
   }
 
   function disposeGroup(g) {
@@ -125,7 +195,7 @@ export function createScene3D(container) {
 
   /** ausgeblendeter Messpunkt: grauer Drahtgitter-Oktaeder (nicht berechnet) */
   function offMark(pos, r) {
-    const m = new THREE.Mesh(new THREE.OctahedronGeometry(r * 1.8), new THREE.MeshBasicMaterial({ color: 0x8d9aab, transparent: true, opacity: 0.85, wireframe: true }));
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(r * 1.8), new THREE.MeshBasicMaterial({ color: COL.off, transparent: true, opacity: 0.85, wireframe: true }));
     m.position.copy(pos);
     content.add(m);
     return m;
@@ -166,7 +236,7 @@ export function createScene3D(container) {
       const major = a % 90 === 0;
       const p1 = W(Math.cos(a * DEG) * Rt * (major ? 0.9 : 0.95), Math.sin(a * DEG) * Rt * (major ? 0.9 : 0.95), 0.5);
       const p2 = W(Math.cos(a * DEG) * Rt, Math.sin(a * DEG) * Rt, 0.5);
-      lineOf([p1, p2], major ? 0xffffff : 0x8090a0, { opacity: major ? 0.9 : 0.5 });
+      lineOf([p1, p2], major ? COL.ink : COL.line, { opacity: major ? 0.9 : 0.5 });
       if (major) label(`${a}°`, W(Math.cos(a * DEG) * Rt * 1.08, Math.sin(a * DEG) * Rt * 1.08, 0), 'l3d-angle');
     }
   }
@@ -300,7 +370,7 @@ export function createScene3D(container) {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const shell = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: COL.part, metalness: 0.55, roughness: 0.35, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }));
+    const shell = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: COL.part, metalness: 0.55, roughness: 0.35, transparent: true, opacity: COL.partOpacity, side: THREE.DoubleSide, depthWrite: false }));
     content.add(shell);
     // Kanten unten/oben
     for (const z of [0, H]) {
@@ -311,11 +381,11 @@ export function createScene3D(container) {
         const x = c.x + R * Math.cos(phi * DEG), y = c.y + R * Math.sin(phi * DEG);
         pts.push(W(x, y, z + hb + lift(x, y)));
       }
-      lineOf(pts, 0xc8d4e0, { opacity: 0.7 });
+      lineOf(pts, COL.edge, { opacity: 0.7 });
     }
 
     // Tischachse
-    lineOf([W(0, 0, 0), W(0, 0, H * 1.18 + hb)], 0xffffff, { dashed: true, opacity: 0.8 });
+    lineOf([W(0, 0, 0), W(0, 0, H * 1.18 + hb)], COL.ink, { dashed: true, opacity: 0.8 });
     label('Tischachse', W(0, 0, H * 1.2 + hb), 'l3d-axis');
     // Best-Fit-Achse
     const bf = (z) => { const L = lineAt(z); return W(F * (1 - lam) * L.x, F * (1 - lam) * L.y, z + hb + lift0); };
@@ -327,7 +397,10 @@ export function createScene3D(container) {
 
     // Messebenen
     const ringR = Math.max(0.006, 0.0045 * maxDim * U);
-    sorted.forEach((p) => {
+    // bei vielen Ebenen (Rohr) nur unterste, oberste und die mit dem größten Rundlauf beschriften
+    const worst = sorted.reduce((a, b) => (b.tirMeasured > (a ? a.tirMeasured : -1) ? b : a), null);
+    sorted.forEach((p, pi) => {
+      const showLbl = sorted.length <= 8 || pi === 0 || pi === sorted.length - 1 || p === worst;
       const c = centerAt(p.z), R = p.dia > 0 ? p.dia / 2 : defDia / 2;
       const pts = [];
       for (let i = 0; i < 96; i++) {
@@ -342,7 +415,7 @@ export function createScene3D(container) {
       for (const q of p.points) {
         const rr = R + F * p._form(q.phi);
         const x = c.x + rr * Math.cos(q.phi * DEG), y = c.y + rr * Math.sin(q.phi * DEG);
-        sphere(W(x, y, p.z + hb + lift(x, y)), 0xffffff, ringR * 1.5);
+        sphere(W(x, y, p.z + hb + lift(x, y)), COL.dot, ringR * 1.5);
       }
       for (const q of p.excluded || []) {
         const x = c.x + R * Math.cos(q.phi * DEG), y = c.y + R * Math.sin(q.phi * DEG);
@@ -351,7 +424,7 @@ export function createScene3D(container) {
       const ecc = lam > 0.99 ? p.eccAfter : Math.hypot(p.d.x, p.d.y) * (1 - lam) + p.eccAfter * lam;
       const tir = lam > 0.99 ? p.tirAfter : p.tirMeasured;
       const lp = W(c.x + (R + F * 0.0) * 1.08, c.y, p.z + hb);
-      label(`${p.name.replace('Ebene ', 'E')}  RL ${mm(tir)}  e ${mm(ecc)}`, lp, lam > 0.99 ? 'l3d-after' : 'l3d-meas');
+      if (showLbl) label(`${p.name.replace('Ebene ', 'E')}  RL ${mm(tir)}  e ${mm(ecc)}`, lp, lam > 0.99 ? 'l3d-after' : 'l3d-meas');
     });
 
     // Backen (Schieben) – 4 Stück, aktive Backen bewegen sich in der Animation mit
@@ -423,7 +496,7 @@ export function createScene3D(container) {
       for (const q of r.points) {
         const x = c.x + r.R * Math.cos(q.phi * DEG), y = c.y + r.R * Math.sin(q.phi * DEG);
         const h0 = r.fit ? r.sigma * (q.v - r.fit.c) : 0;
-        sphere(W(x, y, zf + hb + lift(x, y) + F * h0), 0xffffff, ringR * 1.6);
+        sphere(W(x, y, zf + hb + lift(x, y) + F * h0), COL.dot, ringR * 1.6);
       }
       for (const q of r.excluded || []) {
         const x = c.x + r.R * Math.cos(q.phi * DEG), y = c.y + r.R * Math.sin(q.phi * DEG);
@@ -483,13 +556,13 @@ export function createScene3D(container) {
     // Bezugsebene (waagerecht durch Flächenmitte)
     const cTop = bottom(0, 0) + Hp;
     const refGeo = new THREE.RingGeometry(0, D * 0.62 * U, 64, 1);
-    const ref = new THREE.Mesh(refGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+    const ref = new THREE.Mesh(refGeo, new THREE.MeshBasicMaterial({ color: COL.ink, transparent: true, opacity: COL.refOpacity, side: THREE.DoubleSide, depthWrite: false }));
     ref.rotation.x = -Math.PI / 2;
     ref.position.y = cTop * U + 0.002;
     content.add(ref);
     const refEdge = [];
     for (let i = 0; i <= 96; i++) { const ph = (360 * i) / 96; refEdge.push(W(D * 0.62 * Math.cos(ph * DEG), D * 0.62 * Math.sin(ph * DEG), cTop)); }
-    lineOf(refEdge, 0xffffff, { dashed: true, opacity: 0.6 });
+    lineOf(refEdge, COL.ink, { dashed: true, opacity: 0.6 });
     label('waagerecht', W(D * 0.62, 0, cTop), 'l3d-axis');
 
     // Best-Fit-Ebene = Oberfläche
@@ -527,7 +600,7 @@ export function createScene3D(container) {
       tubeOf(pts, col, ringR, true);
       for (const p of r.points) {
         const x = r.R * Math.cos(p.phi * DEG), y = r.R * Math.sin(p.phi * DEG);
-        sphere(W(x, y, bottom(x, y) + zFace + F * formAt(p.phi)), 0xffffff, ringR * 1.6);
+        sphere(W(x, y, bottom(x, y) + zFace + F * formAt(p.phi)), COL.dot, ringR * 1.6);
       }
       for (const p of r.excluded || []) {
         const x = r.R * Math.cos(p.phi * DEG), y = r.R * Math.sin(p.phi * DEG);
@@ -546,7 +619,7 @@ export function createScene3D(container) {
     // Normalen
     const c0 = W(0, 0, cTop);
     const nLen = Hp * 1.4;
-    lineOf([c0, W(0, 0, cTop + nLen)], 0xffffff, { dashed: true, opacity: 0.7 });
+    lineOf([c0, W(0, 0, cTop + nLen)], COL.ink, { dashed: true, opacity: 0.7 });
     const nrm = { x: -F * (1 - lam) * g.x, y: -F * (1 - lam) * g.y };
     const nl = Math.hypot(nrm.x, nrm.y, 1);
     tubeOf([c0, W((nrm.x / nl) * nLen, (nrm.y / nl) * nLen, cTop + nLen / nl)], COL.fit, 0.01);
@@ -556,7 +629,16 @@ export function createScene3D(container) {
     state.center = (hb + Hp * 0.5) * U;
   }
 
+  function applyTheme() {
+    applyPalette();
+    scene.background.set(COL.bg);
+    hemi.color.set(COL.hemiSky); hemi.groundColor.set(COL.hemiGround); hemi.intensity = COL.hemi;
+    dl.intensity = COL.sun; dl2.intensity = COL.fill;
+    container.classList.toggle('viz3d-light', isLight());
+  }
+
   function rebuild() {
+    applyTheme();
     disposeGroup(content);
     content = new THREE.Group();
     scene.add(content);
@@ -615,6 +697,73 @@ export function createScene3D(container) {
     snapshot() {
       render();
       return renderer.domElement.toDataURL('image/png');
+    },
+    /** Szene neu aufbauen (z. B. nach Wechsel des Farbschemas) */
+    refresh() { rebuild(); },
+    /**
+     * Hochauflösendes Bild für den PDF-Export, mit Beschriftungen ins Bild gezeichnet.
+     * Liefert ein Canvas; die Ansicht auf dem Bildschirm bleibt unverändert.
+     */
+    snapshotHi({ width = 1500, height = 1000 } = {}) {
+      rebuild(); // aktuelles Farbschema übernehmen
+      const oldSize = new THREE.Vector2();
+      renderer.getSize(oldSize);
+      const oldRatio = renderer.getPixelRatio();
+      const oldAspect = camera.aspect;
+      renderer.setPixelRatio(1);
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      const out = document.createElement('canvas');
+      out.width = width; out.height = height;
+      const x = out.getContext('2d');
+      x.drawImage(renderer.domElement, 0, 0, width, height);
+      // Beschriftungen (sonst HTML-Overlay) ins Bild zeichnen
+      const light = isLight();
+      const colors = light
+        ? { 'l3d-meas': '#c25e00', 'l3d-fit': '#0e7490', 'l3d-after': '#15803d', 'l3d-shim': '#a16207', 'l3d-neg': '#b91c1c', '': '#1f2937' }
+        : { 'l3d-meas': '#ff8a00', 'l3d-fit': '#22d3ee', 'l3d-after': '#22c55e', 'l3d-shim': '#facc15', 'l3d-neg': '#ef4444', '': '#e8eef5' };
+      const fs = Math.round(height / 52);
+      x.font = `600 ${fs}px Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
+      x.textBaseline = 'middle';
+      const v = new THREE.Vector3();
+      const lbls = [];
+      content.traverse((o) => {
+        if (!o.isCSS2DObject || !o.element) return;
+        o.getWorldPosition(v).project(camera);
+        if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;
+        const t = o.element.textContent;
+        lbls.push({ el: o.element, t, x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height, w: x.measureText(t).width + fs * 0.9, h: fs * 1.5, pri: labelPriority(o.element) });
+      });
+      lbls.forEach((lb) => { lb.x = Math.min(width - lb.w / 2 - 2, Math.max(lb.w / 2 + 2, lb.x)); lb.y = Math.min(height - lb.h / 2 - 2, Math.max(lb.h / 2 + 2, lb.y)); });
+      const shifts = declutterLabels(lbls, fs * 0.2, { w: width, h: height });
+      lbls.forEach((lb, li) => {
+        if (shifts[li] === null) return;
+        const px = lb.x + shifts[li].dx, py = lb.y + shifts[li].dy;
+        const t = lb.t;
+        const cls = [...lb.el.classList].find((c) => colors[c]) || '';
+        const angle = lb.el.classList.contains('l3d-angle');
+        const w = lb.w, hh = lb.h;
+        if (!angle) {
+          x.fillStyle = light ? 'rgba(255,255,255,.9)' : 'rgba(13,17,23,.82)';
+          x.strokeStyle = light ? 'rgba(15,23,42,.18)' : 'rgba(255,255,255,.18)';
+          x.lineWidth = 1;
+          x.beginPath();
+          if (x.roundRect) x.roundRect(px - w / 2, py - hh / 2, w, hh, fs * 0.35); else x.rect(px - w / 2, py - hh / 2, w, hh);
+          x.fill(); x.stroke();
+        }
+        x.fillStyle = angle ? (light ? '#334155' : '#cbd5e1') : colors[cls];
+        x.textAlign = 'center';
+        x.fillText(t, px, py);
+      });
+      // zurück
+      renderer.setPixelRatio(oldRatio);
+      renderer.setSize(oldSize.x, oldSize.y, false);
+      camera.aspect = oldAspect;
+      camera.updateProjectionMatrix();
+      render();
+      return out;
     },
     resize,
     dispose() {

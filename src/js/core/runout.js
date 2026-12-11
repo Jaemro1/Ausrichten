@@ -46,7 +46,7 @@ export function computeRunout(input) {
     const fit = fitHarmonic(points);
     const z = Number.isFinite(p.z) ? p.z : 0;
     const weight = Number.isFinite(p.weight) ? Math.max(0, p.weight) : 1;
-    const base = { idx, name: p.name || `Ebene ${idx + 1}`, z, dia: p.dia, mode: p.mode, sigma, weight, points, fit, excluded: excludedPoints(p) };
+    const base = { idx, name: p.name || `Ebene ${idx + 1}`, zLabel: p.zLabel || null, z, dia: p.dia, mode: p.mode, sigma, weight, points, fit, excluded: excludedPoints(p) };
     if (!fit) return { ...base, valid: false };
     const d = { x: sigma * fit.a, y: sigma * fit.b };
     return {

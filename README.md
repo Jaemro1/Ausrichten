@@ -18,6 +18,9 @@ Einfach auf Tablet/PC kopieren und im Browser öffnen (Chrome, Edge, Safari, Fir
 - **Rund- & Planlauf kombiniert**: Rundlauf-Ebenen und Planlauf-Messkreise am selben Bauteil, gemeinsamer Best Fit
   (Kippen wirkt auf beides, Schieben nur auf den Rundlauf), Priorität Rundlauf / ausgewogen / Planlauf,
   Anzeige der Rechtwinkligkeit Planfläche ↔ Achse (Bauteilfehler, nicht ausrichtbar)
+- **Rohr ausrichten**: variable Messtabelle Z × Winkel wie auf dem Zettel (Z 0 oben, in Z− abfahren, beliebige Z-Abstände,
+  3–12 Punkte pro Runde oder freie Winkel), Voreinstellungen Z oben / Bauteilhöhe / Ø / innen-außen, Zeilen im Raster erzeugen,
+  Ausreißer ausblenden, Auswertung wie Rundlauf (Schieben mit Backen, Kippen über 3 oder 4 Auflagen), Geradheit (Rest).
 - **Schieben mit 4 Backen**: Standard 0°/90°/180°/270°, einstellbar (45°/135°/… oder freier Startwinkel).
   Der Schiebeweg wird auf die zwei passenden Backen aufgeteilt (gegenüberliegende Backe lösen, Backe zustellen),
   mit Messuhr-Sollwert je Backe – in Anweisung, Polardiagramm und 3D.
@@ -28,9 +31,12 @@ Einfach auf Tablet/PC kopieren und im Browser öffnen (Chrome, Edge, Safari, Fir
   optional Umdrehungen bei bekannter Gewindesteigung. Zusätzlich ein eigenständiger Auflagepunkte-Rechner.
 - **Eingabe für Werker**: Messwerte rund angeordnet wie auf dem Bauteil, Einheit mm / 1/100 mm / µm,
   große Bildschirmtastatur (Komma, ±, Schritt, „Weiter“), Enter springt zum nächsten Feld, leere Felder erlaubt.
+- **Bedienung mit Feder-Physik**: Bildschirmtastatur als Bottom-Sheet zum Wegziehen (folgt dem Finger, Gummiband,
+  Schwung entscheidet), unterbrechbare Feder-Animationen für Tastatur, Meldungen und Dialoge, sofortiges Drück-Feedback,
+  Tastenwiederholung für ⌫/±Schritt; berücksichtigt „Bewegung reduzieren“ (prefers-reduced-motion).
 - **Grafik**: 3D-Ansicht (Drehtisch, Bauteil, Best-Fit-Achse/-Ebene, Unterlagen) mit einstellbarer Überhöhung
   und animierter Korrektur; Polardiagramm, Abwicklung, Achsverlauf (Seitenansichten + Achsspur), Planlauf-Schnitt.
-- Protokolle speichern / exportieren / importieren, Drucken, Toleranz-Ampel, Einstellungen (Winkelrichtung, 0°-Lage).
+- Protokolle speichern / exportieren / importieren, PDF-Export (Ausrichtprotokoll mit Anweisung, Tabellen, 3D und Diagrammen), Toleranz-Ampel, Einstellungen (Winkelrichtung, 0°-Lage).
 
 ## Konventionen
 

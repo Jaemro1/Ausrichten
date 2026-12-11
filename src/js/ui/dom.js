@@ -1,4 +1,5 @@
 // Minimaler DOM-Helfer
+import { spring } from './spring.js';
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -67,14 +68,31 @@ export function segmented(options, value, onChange, { small = false } = {}) {
   return wrap;
 }
 
+// Ein einziger Toast, der wiederverwendet wird: neue Meldungen ersetzen die alte (kein Stapeln),
+// Ein-/Ausblenden als Feder, unterbrechbar; Antippen blendet sofort aus.
+let toastEl = null, toastSpring = null, toastTimer = 0;
+const TOAST_OFF = 64; // px unterhalb der Ruhelage = unsichtbar
 export function toast(msg, ms = 2200) {
-  const t = h('div', { class: 'toast' }, msg);
-  document.body.appendChild(t);
-  requestAnimationFrame(() => t.classList.add('show'));
-  setTimeout(() => {
-    t.classList.remove('show');
-    setTimeout(() => t.remove(), 300);
-  }, ms);
+  if (!toastEl) {
+    toastEl = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite', onpointerdown: () => hideToast() });
+    document.body.appendChild(toastEl);
+    toastSpring = spring(TOAST_OFF, (y) => {
+      toastEl.style.transform = `translate3d(-50%, ${y}px, 0)`;
+      toastEl.style.opacity = String(Math.max(0, Math.min(1, 1 - y / TOAST_OFF)));
+      toastEl.style.visibility = y >= TOAST_OFF - 0.5 ? 'hidden' : 'visible';
+    }, { response: 0.42, dampingRatio: 0.78 });
+    toastSpring.set(TOAST_OFF);
+  }
+  const visible = toastSpring.target === 0 && toastSpring.value < TOAST_OFF / 2;
+  toastEl.textContent = msg;
+  // schon sichtbar: kleiner Stups nach oben als Rückmeldung "neue Meldung", sonst von unten einfedern
+  toastSpring.to(0, visible ? { velocity: -260 } : {});
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, ms);
+}
+function hideToast() {
+  clearTimeout(toastTimer);
+  if (toastSpring) toastSpring.to(TOAST_OFF, { response: 0.32, dampingRatio: 1 });
 }
 
 export function icon(name) {
@@ -92,6 +110,7 @@ export function icon(name) {
     help: 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',
     home: 'M3 11l9-8 9 8M5 10v10h14V10',
     play: 'M7 4l13 8-13 8z',
+    pdf: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6M9 9h2',
     keypad: 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM10 16h4v4h-4z',
   };
   const el = document.createElementNS(svgNS, 'svg');
@@ -108,19 +127,34 @@ export function icon(name) {
 export function ask(message, { input = null, ok = 'OK', cancel = 'Abbrechen', danger = false } = {}) {
   return new Promise((resolve) => {
     const field = input !== null ? h('input', { type: 'text', class: 'txt', value: input }) : null;
-    const close = (v) => { back.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    let closed = false;
+    const close = (v) => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener('keydown', onKey);
+      back.style.pointerEvents = 'none';
+      resolve(v); // Ergebnis sofort – die Ausblend-Animation hält nichts auf
+      sp.to(0, { response: 0.25, dampingRatio: 1, onDone: () => back.remove() });
+    };
     const onKey = (e) => { if (e.key === 'Escape') close(null); if (e.key === 'Enter') close(field ? field.value : true); };
-    const back = h('div', { class: 'dlg-back', onclick: (e) => { if (e.target === back) close(null); } },
-      h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true' },
-        h('div', { class: 'dlg-msg' }, message),
-        field,
-        h('div', { class: 'row gap dlg-btns' },
-          h('button', { type: 'button', class: 'btn', onclick: () => close(null) }, cancel),
-          h('button', { type: 'button', class: 'btn ' + (danger ? 'btn-danger' : 'btn-accent'), onclick: () => close(field ? field.value : true) }, ok),
-        ),
+    const dlg = h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true' },
+      h('div', { class: 'dlg-msg' }, message),
+      field,
+      h('div', { class: 'row gap dlg-btns' },
+        h('button', { type: 'button', class: 'btn', onclick: () => close(null) }, cancel),
+        h('button', { type: 'button', class: 'btn ' + (danger ? 'btn-danger' : 'btn-accent'), onclick: () => close(field ? field.value : true) }, ok),
       ));
+    const back = h('div', { class: 'dlg-back', onclick: (e) => { if (e.target === back) close(null); } }, dlg);
+    // p = 0 … 100 (Fortschritt), Dialog wächst leicht aus 94 % und blendet mit dem Hintergrund ein
+    const sp = spring(0, (p) => {
+      const f = Math.max(0, p / 100);
+      back.style.opacity = String(Math.min(1, f));
+      dlg.style.transform = `scale(${0.94 + 0.06 * f})`;
+    }, { response: 0.36, dampingRatio: 0.8 });
+    sp.set(0);
     document.body.appendChild(back);
     document.addEventListener('keydown', onKey);
+    sp.to(100);
     setTimeout(() => (field ? (field.focus(), field.select()) : back.querySelector('.btn-accent, .btn-danger').focus()), 30);
   });
 }

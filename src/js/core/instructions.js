@@ -23,7 +23,7 @@ function jawShiftStep(res, ref, title, extraTip = '') {
   return {
     title,
     lines: [
-      `Messuhr an ${ref.name} (z = ${fmtNum(ref.z, 0)} mm, ${ref.sigma > 0 ? 'außen' : 'innen'}).`,
+      `Messuhr an ${ref.zLabel ? ref.zLabel : `${ref.name} (z = ${fmtNum(ref.z, 0)} mm`}${ref.zLabel ? ' (' : ', '}${ref.sigma > 0 ? 'außen' : 'innen'}).`,
       'Je Backe: Backe zur Messuhr drehen, Messuhr auf 0 stellen, erst die gegenüberliegende Backe lösen, dann zustellen.',
     ],
     items,
@@ -78,13 +78,32 @@ export function runoutInstructions(res) {
     steps.push({
       title: `${n}. Kontrollmessung`,
       lines: valid.map((p) => `${p.name}: erwarteter Rundlauf ${mm(p.tirAfter)} mm (vorher ${mm(p.tirMeasured)} mm)`),
-      tip: valid.some((p) => p.form > 0.5 * p.tirMeasured && p.form > 0.005)
-        ? 'Der verbleibende Rundlauf ist überwiegend Formfehler (Unrundheit) und lässt sich durch Ausrichten nicht verbessern.'
-        : null,
+      tip: runoutRestTip(res, valid),
     });
   }
   res.notes.forEach((nt) => steps.unshift({ title: 'Hinweis', lines: [nt], note: true }));
   return steps;
+}
+
+/** Hinweis zum Rest nach dem Ausrichten: Krümmung (Achse nicht gerade) oder Formfehler (Unrundheit) */
+function runoutRestTip(res, valid) {
+  if (!valid.length) return null;
+  const worst = valid.reduce((a, b) => (b.tirAfter > a.tirAfter ? b : a));
+  const tips = [];
+  if (worst.tirAfter > 0.005) {
+    // Rest einer Ebene ≈ Formfehler + 2 × Restversatz der Achse
+    if (valid.length > 1 && 2 * worst.eccAfter > worst.form) {
+      tips.push(`Der verbleibende Rundlauf kommt überwiegend aus der Krümmung der Achse (größter Restversatz ${mm(worst.eccAfter)} mm bei ${worst.name}) und lässt sich durch Ausrichten nicht verbessern.`);
+    } else if (valid.some((p) => p.form > 0.5 * p.tirMeasured && p.form > 0.005)) {
+      tips.push('Der verbleibende Rundlauf ist überwiegend Formfehler (Unrundheit) und lässt sich durch Ausrichten nicht verbessern.');
+    }
+  }
+  const worse = valid.filter((p) => p.tirAfter > p.tirMeasured + 0.005);
+  if (valid.length > 1 && worse.length) {
+    tips.push(`An ${worse.length} von ${valid.length} Messhöhen wird der Rundlauf größer (${worse.map((p) => p.name).join(', ')}) – der Best Fit gleicht über die ganze Länge aus.`
+      + (res.criterion !== 'minimax' ? ' Mit dem Kriterium „Minimax“ wird stattdessen der größte Rundlauf möglichst klein.' : ''));
+  }
+  return tips.length ? tips.join(' ') : null;
 }
 
 export function faceInstructions(res) {
@@ -136,7 +155,7 @@ export function combinedInstructions(res) {
       note: true,
       lines: [
         `Planfläche und Bauteilachse weichen um ${fmtNum(res.conflictPerMeter, 3)} mm/m von 90° ab. Rundlauf und Planlauf lassen sich deshalb nicht gleichzeitig auf null bringen.`,
-        `Berechnet ist ein Kompromiss (${res.priority === 'runout' ? 'Rundlauf vorrangig' : res.priority === 'face' ? 'Planlauf vorrangig' : 'ausgewogen'}). Priorität oben unter „Auswertung“ änderbar.`,
+        `Berechnet ist ein Kompromiss (${res.priority === 'runout' ? 'Rundlauf vorrangig' : res.priority === 'face' ? 'Planlauf vorrangig' : 'ausgewogen'}). Priorität unter „Voreinstellungen“ änderbar.`,
       ],
     });
   }

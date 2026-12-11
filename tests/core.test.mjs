@@ -240,3 +240,72 @@ test('Ausblenden: Minimum 3 aktive Punkte, Planlauf ebenfalls', () => {
   const f = computeFace({ rings: [ring] });
   near(f.g.x, g.x, 1e-12); near(f.g.y, 0, 1e-12);
 });
+
+// ---- Feder-Hilfen (UI)
+import { project, rubberband } from '../src/js/ui/spring.js';
+test('Momentum-Projektion und Gummiband', () => {
+  assert.ok(Math.abs(project(1000) - 499) < 1);          // 1000 px/s -> ca. 0,5 m Restweg bei 0,998
+  assert.equal(project(0), 0);
+  assert.ok(project(-800) < 0);
+  const d = 300;
+  const r1 = rubberband(100, d), r2 = rubberband(1000, d), r3 = rubberband(1e7, d);
+  assert.ok(r1 > 0 && r1 < 100);                       // gebremst
+  assert.ok(r2 > r1 && r3 < d);                        // monoton, aber nie über die Abmessung
+  assert.ok(Math.abs(rubberband(-100, d) + r1) < 1e-12); // symmetrisch
+});
+
+// ---- Rohr: Messtabelle Z × Winkel
+import { newTubeState, tubePlanes, newRow, generateRows, nextZ, usedHeight, TUBE_EXAMPLE } from '../src/js/core/tube.js';
+import { computeRunout as runoutForTube } from '../src/js/core/runout.js';
+test('Rohr: Z-Umrechnung, Zeilen erzeugen und bekannte Achse zurückrechnen', () => {
+  const st = newTubeState();
+  st.zTop = 0; st.height = 4400;
+  // Achse: Versatz 0,3 mm in x an der Auflage, Neigung 0,1 mm/m nach 90°
+  const s = { x: 0.3, y: 0 }, t = { x: 0, y: 0.0001 };
+  st.rows = [0, -1000, -2200, -3500, -4400].map((z) => {
+    const zb = 4400 + z;
+    const d = { x: s.x + t.x * zb, y: s.y + t.y * zb };
+    return { ...newRow(z, 4), values: st.angles.map((phi) => 1 + d.x * Math.cos(phi * Math.PI / 180) + d.y * Math.sin(phi * Math.PI / 180)) };
+  });
+  const pl = tubePlanes(st);
+  assert.deepEqual(pl.map((p) => p.z), [4400, 3400, 2200, 900, 0]);
+  const r = runoutForTube({ planes: pl, strategy: 'shiftTilt', criterion: 'lsq' });
+  assert.ok(Math.abs(r.s.x - 0.3) < 1e-9 && Math.abs(r.s.y) < 1e-9);
+  assert.ok(Math.abs(r.t.y - 0.0001) < 1e-12 && Math.abs(r.t.x) < 1e-12);
+  assert.ok(r.maxTirAfter < 1e-9);
+  // Tiefe positiv statt Z−
+  const st2 = { ...st, zDir: 'depth', rows: st.rows.map((x) => ({ ...x, z: -x.z })) };
+  assert.deepEqual(tubePlanes(st2).map((p) => p.z), [4400, 3400, 2200, 900, 0]);
+  // ohne Bauteilhöhe: tiefste Zeile = Unterkante
+  assert.equal(usedHeight({ ...st, height: null }), 4400);
+  // Zeilen erzeugen mit Schritt 1000 -> 0, -1000, …, -4000, -4400
+  const st3 = newTubeState(); st3.height = 4400;
+  generateRows(st3, 1000);
+  assert.deepEqual(st3.rows.map((x) => x.z), [0, -1000, -2000, -3000, -4000, -4400]);
+  assert.equal(nextZ(st3), -4800);
+});
+
+test('Rohr-Beispiel: Rest-Hinweis nennt Krümmung und schlechter werdende Messhöhen', () => {
+  const st = newTubeState();
+  st.zTop = 0; st.height = 4400;
+  st.rows = TUBE_EXAMPLE.map(([z, v]) => ({ ...newRow(z, 4), values: [...v] }));
+  const r = runoutForTube({ planes: tubePlanes(st), strategy: 'shiftTilt', criterion: 'lsq' });
+  const tip = runoutInstructions(r).find((s) => /Kontrollmessung/.test(s.title)).tip;
+  assert.match(tip, /Krümmung/);
+  assert.doesNotMatch(tip, /Formfehler/);
+  assert.match(tip, /An 5 von 16 Messhöhen/);
+});
+
+import { runoutInstructions } from '../src/js/core/instructions.js';
+import { declutterLabels } from '../src/js/viz/scene3d.js';
+test('3D-Beschriftungen: Überlappung wird aufgelöst, unwichtige ausgeblendet', () => {
+  const items = [
+    { x: 50, y: 50, w: 60, h: 16, pri: 3 },
+    { x: 55, y: 52, w: 60, h: 16, pri: 3 },
+    { x: 52, y: 50, w: 20, h: 16, pri: 0 },
+  ];
+  const out = declutterLabels(items, 2, { w: 200, h: 200 });
+  assert.deepEqual(out[0], { dx: 0, dy: 0 });
+  assert.ok(out[1] && (Math.abs(out[1].dy) >= 16 || Math.abs(out[1].dx) >= 30));
+  assert.equal(out[2], null);
+});

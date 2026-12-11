@@ -3,6 +3,7 @@ import { h, clear, segmented, icon, debounce, toast, ask } from '../ui/dom.js';
 import { numField, Keypad } from '../ui/numfield.js';
 import { measureCard, updateCard, newRing, nextId } from '../ui/measureCards.js';
 import { vizPanel } from '../ui/vizpanel.js';
+import { exportPdf, readKpis, readTable, svgToImage } from '../ui/pdf.js';
 import { supportsEditor, supportsResult, defaultSupportState } from '../ui/supportsEditor.js';
 import { computeFace } from '../core/face.js';
 import { faceInstructions } from '../core/instructions.js';
@@ -10,7 +11,7 @@ import { evenAngles, DEG } from '../core/math.js';
 import { mm, deg, fmtNum, UNITS, parseNum } from '../core/format.js';
 import { getSettings, setSettings, loadDraft, saveDraft, clearDraft, saveProtocol } from '../core/store.js';
 import { polarChart, unrolledChart, faceSection } from '../viz/charts.js';
-import { pageHeader, actionBtn, card, metaCard, instructionsView, kpi, beforeAfter, tolBadge, printHeader } from './common.js';
+import { pageHeader, actionBtn, card, foldCard, metaCard, instructionsView, kpi, beforeAfter, tolBadge, printHeader } from './common.js';
 
 export const MAX_RINGS = 10;
 
@@ -62,6 +63,19 @@ export function faceCalcView(root, params) {
   const right = h('div', { class: 'col-out' });
   const kpiBox = h('div', { class: 'kpis' });
   const instrBox = h('div');
+  // Auf/Zu-Zustand der aufklappbaren Karten bleibt beim Neuaufbau erhalten
+  const ui = { preset: { open: false }, todo: { open: false } };
+  const presetSummary = () => [st.criterion === 'minimax' ? 'Minimax' : 'Gauß', UNITS[getSettings().unit].label, Number.isFinite(st.tol) ? `Tol. ${mm(st.tol)}` : null].filter(Boolean).join(' · ');
+  const todoSum = h('span', { class: 'muted small fold-sum' }, '');
+  const todoCard = foldCard('Was ist zu tun?', null, ui.todo, instrBox);
+  todoCard.querySelector('summary').appendChild(todoSum);
+  const updateSummaries = (steps) => {
+    const ps = left.querySelector('.fold-card .fold-sum');
+    if (ps) ps.textContent = presetSummary();
+    const first = steps && steps.find((x) => !x.note);
+    todoSum.textContent = !steps || !steps.length ? 'erscheint nach der Eingabe'
+      : `${steps.length} Schritt${steps.length === 1 ? '' : 'e'}` + (first ? ` · ${first.title}${first.big ? ': ' + first.big : ''}` : '');
+  };
   const supBox = h('div');
   const tableBox = h('div', { class: 'table-wrap' });
   const cards = new Map();
@@ -136,7 +150,7 @@ export function faceCalcView(root, params) {
         h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { st = newFaceState(n); restored = false; changed(true); } }, 'Neu beginnen')));
     }
     left.appendChild(metaCard(st.meta, () => persist()));
-    left.appendChild(card('Auswertung',
+    left.appendChild(foldCard('Voreinstellungen', presetSummary(), ui.preset,
       h('div', { class: 'grid2' },
         h('div', { class: 'field' }, h('span', {}, 'Best-Fit-Kriterium'),
           segmented([['lsq', 'Gauß'], ['minimax', 'Minimax']], st.criterion, (v) => { st.criterion = v; changed(); }, { small: true })),
@@ -184,14 +198,17 @@ export function faceCalcView(root, params) {
     st.rings.forEach((r, i) => updateCard(cards.get(r.id), r, res.rings[i], 'face'));
     if (!res.ok) {
       kpiBox.appendChild(h('div', { class: 'empty' }, res.message));
+      updateSummaries(null);
       vizRefresh();
       return;
     }
     kpiBox.append(
-      kpi('Planlauf max.', beforeAfter(res.maxTirBefore, res.maxTirAfter, st.tol), 'vorher → nach Korrektur', 'wide'),
+      kpi('Planlauf max.', beforeAfter(res.maxTirBefore, res.maxTirAfter, st.tol), 'größter Planlauf aller Messkreise · Rest = Form / Welligkeit, durch Ausrichten nicht zu beheben', 'wide'),
       kpi('Neigung', `${fmtNum(res.gPerMeter, 3)} mm/m`, `Hochpunkt bei ${deg(res.highAngle)}`, 'accent'),
     );
-    instrBox.appendChild(instructionsView(faceInstructions(res)));
+    const steps = faceInstructions(res);
+    instrBox.appendChild(instructionsView(steps));
+    updateSummaries(steps);
     if (res.supports) supBox.appendChild(card('Auflagepunkte – Verstellung', supportsResult(res.supports)));
     tableBox.appendChild(h('table', { class: 'tbl' },
       h('thead', {}, h('tr', {}, ['Messkreis', 'Ø', 'Messuhr', 'PL vorher', 'Schieflage', 'Form', 'PL nachher', ''].map((x) => h('th', {}, x)))),
@@ -219,8 +236,31 @@ export function faceCalcView(root, params) {
       st.protocolId = e.id;
       toast('Gespeichert');
     }),
-    actionBtn('print', 'Drucken', () => { Keypad.close(); window.print(); }),
+    actionBtn('pdf', 'PDF-Export', () => pdfExport()),
   ];
+  function pdfExport() {
+    Keypad.close();
+    if (!res || !res.ok) { toast('Erst Messwerte eingeben'); return; }
+    const sup = readTable(supBox.querySelector('table'));
+    exportPdf({
+      title, kind: 'Planlauf', meta: st.meta,
+      kpis: readKpis(kpiBox),
+      tables: [sup && { title: 'Auflagepunkte – Verstellung', ...sup }, { title: 'Übersicht Messkreise', ...readTable(tableBox.querySelector('table')) }].filter(Boolean),
+      figures: async () => {
+        const list = [async () => {
+          const s3 = await viz.snapshot3d({ width: 1500, height: 1000 });
+          return s3 && { title: '3D-Ansicht – Abweichungen überhöht', img: s3, w: s3.width, h: s3.height, maxH: 340 };
+        }];
+        for (const r of res.rings.filter((x) => x.valid && x.after && x.fit)) {
+          list.push(async () => ({ ...(await svgToImage(polarChart({ points: r.points, excluded: r.excluded, fitted: ringFit(r), c: r.sigma * r.c, after: r.after, cAfter: r.sigma * r.c, high: r.sigma > 0 ? res.highAngle : res.lowAngle }))),
+            title: `${r.name} · Ø ${fmtNum(r.R * 2, 0)} mm – Polardiagramm`, maxH: 250, half: true }));
+        }
+        return list;
+      },
+      afterFigures: () => viz.refreshTheme(),
+    });
+  }
+
   let ph = printHeader(title, st.meta);
   const onBeforePrint = () => { const n2 = printHeader(title, st.meta); ph.replaceWith(n2); ph = n2; };
   window.addEventListener('beforeprint', onBeforePrint);
@@ -229,7 +269,7 @@ export function faceCalcView(root, params) {
     ph,
     h('div', { class: 'calc-grid' }, left, h('div', { class: 'col-out-wrap' }, right)),
   );
-  right.append(card('Ergebnis', kpiBox), card('Was ist zu tun?', instrBox), supBox, viz.el, card('Übersicht Messkreise', tableBox));
+  right.append(card('Ergebnis', kpiBox), supBox, viz.el, card('Übersicht Messkreise', tableBox), todoCard);
   renderInputs();
   updateResults();
   return () => { viz.dispose(); Keypad.close(); window.removeEventListener('beforeprint', onBeforePrint); };

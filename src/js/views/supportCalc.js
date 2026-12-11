@@ -1,5 +1,5 @@
 // Auflagepunkte-Rechner: bekannte Neigung -> Verstellung an 2, 3, 4 … Auflagepunkten
-import { h, clear, segmented, debounce } from '../ui/dom.js';
+import { h, clear, segmented, debounce, toast } from '../ui/dom.js';
 import { numField, Keypad } from '../ui/numfield.js';
 import { supportsEditor, supportsResult, defaultSupportState } from '../ui/supportsEditor.js';
 import { computeSupports } from '../core/supports.js';
@@ -8,6 +8,7 @@ import { mm, deg, fmtNum } from '../core/format.js';
 import { loadDraft, saveDraft } from '../core/store.js';
 import { faceSection } from '../viz/charts.js';
 import { pageHeader, card, kpi, actionBtn } from './common.js';
+import { exportPdf, readKpis, readTable, svgToImage } from '../ui/pdf.js';
 
 function newState() {
   return { what: 'face', input: 'diff', diff: null, dist: 1000, slope: null, angle: 0, partDia: 1000, supports: defaultSupportState('3') };
@@ -70,9 +71,25 @@ export function supportCalcView(root) {
     );
   }
 
+  function pdfExport() {
+    Keypad.close();
+    const kp = out.querySelector('.kpis');
+    if (!kp) { toast('Erst Neigung eingeben'); return; }
+    const t = readTable(out.querySelector('table'));
+    exportPdf({
+      title: 'Auflagepunkte-Rechner', kind: 'Auflagepunkte', meta: {},
+      kpis: readKpis(kp),
+      tables: t ? [{ title: 'Auflagepunkte – Verstellung', ...t }] : [],
+      figures: async () => {
+        const svg = out.querySelector('.viz-2d svg');
+        return svg ? [{ ...(await svgToImage(svg.cloneNode(true))), title: 'Schnitt', maxH: 300 }] : [];
+      },
+    });
+  }
+
   root.append(
     pageHeader({ title: 'Auflagepunkte-Rechner', back: '#/plan', backLabel: 'Planlauf', crumbs: [{ label: 'Start', href: '#/' }, { label: 'Planlauf', href: '#/plan' }, { label: 'Auflagepunkte' }],
-      actions: [actionBtn('reset', 'Neu', () => { st = newState(); render(); update(); }), actionBtn('print', 'Drucken', () => { Keypad.close(); window.print(); })] }),
+      actions: [actionBtn('reset', 'Neu', () => { st = newState(); render(); update(); }), actionBtn('pdf', 'PDF-Export', () => pdfExport())] }),
     h('div', { class: 'calc-grid' }, left, h('div', { class: 'col-out-wrap' }, out)),
   );
   render();
