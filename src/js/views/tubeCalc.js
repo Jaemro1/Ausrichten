@@ -83,6 +83,8 @@ export function tubeCalcView(root, params = {}) {
   };
   const tog = (p) => (phi) => toggleCell(st.rows[p.idx], phi);
   const zFmt = (z) => fmtNum(zFromBottomToZ(z), 0);
+  // Höhe über Auflage, an der die Tabellen-Skala 0 ist (Achsverlauf-Striche bei Z 0, −1000, …)
+  const zAlign = () => (st.zDir === 'depth' ? H() + (st.zTop || 0) : H() - (st.zTop || 0));
 
   const viz = vizPanel({
     title: 'Grafik',
@@ -116,7 +118,7 @@ export function tubeCalcView(root, params = {}) {
       {
         id: 'axis', label: 'Achsverlauf', render: (c) => {
           if (validPlanes().length < 2) return c.appendChild(h('div', { class: 'empty' }, 'Achsverlauf braucht mindestens 2 ausgewertete Messhöhen.'));
-          c.append(axisCharts({ planes: res.planes, s: res.s, t: res.t, zTop: res.zTop, dirAngle: Math.round(res.tAbs > 0 ? res.tAngle : res.sAngle), zFmt, zTitle: 'Z [mm]' }),
+          c.append(axisCharts({ planes: res.planes, s: res.s, t: res.t, zTop: res.zTop, dirAngle: Math.round(res.tAbs > 0 ? res.tAngle : res.sAngle), zFmt, zAlign: zAlign(), zTitle: 'Z [mm]' }),
             h('div', { class: 'legend' }, h('span', { class: 'k k-meas' }, 'Mittelpunkt je Messhöhe (Ist)'), h('span', { class: 'k k-fit' }, 'Best-Fit-Achse'), h('span', { class: 'k k-after' }, 'Rest nach Korrektur'), h('span', { class: 'k k-axis' }, 'Tischachse')),
             h('div', { class: 'hint' }, 'Die Abweichung der orangen Punkte von der Best-Fit-Achse zeigt, wie gerade das Rohr ist (Krümmung lässt sich nicht ausrichten).'));
         },
@@ -274,7 +276,7 @@ export function tubeCalcView(root, params = {}) {
     res.planes.forEach((p, i) => {
       const td = rowInfo.get(st.rows[i]?.id);
       if (!td) return;
-      td.textContent = p.valid ? mm(p.tirMeasured) : '–';
+      td.textContent = p.valid ? fmtNum(p.tirMeasured, 2) : '–';
       td.title = p.valid ? `Rundlauf gemessen ${mm(p.tirMeasured)} mm, nach Korrektur ${mm(p.tirAfter ?? p.tirMeasured)} mm` : 'mind. 3 Werte nötig';
       td.classList.toggle('worst', !!(res.ok && p.valid && p.tirMeasured === res.maxTirBefore));
     });
@@ -301,13 +303,15 @@ export function tubeCalcView(root, params = {}) {
     updateSummaries(steps);
     if (res.supports && res.strategy !== 'shift') supBox.appendChild(card('Auflagepunkte – Verstellung', supportsResult(res.supports)));
 
+    // Wichtigste Spalten (RL vorher/nachher) zuerst, damit sie auch auf schmalen Handys ohne Wischen sichtbar sind
     const rows = res.planes.map((p) => h('tr', { class: p.valid ? '' : 'muted' },
-      h('td', { class: 'b' }, p.name), h('td', {}, fmtNum(p.z, 0)),
-      h('td', {}, p.valid ? mm(p.tirMeasured) : '–'), h('td', {}, p.valid ? mm(p.ecc) : '–'), h('td', {}, p.valid ? deg(p.offsetAngle) : '–'),
-      h('td', {}, p.valid ? mm(p.form) : '–'), h('td', {}, p.valid ? mm(p.eccAfter) : '–'), h('td', { class: 'b good' }, p.valid ? mm(p.tirAfter) : '–'), h('td', {}, p.valid ? tolBadge(p.tirAfter, st.tol) : ''),
+      h('td', { class: 'b tbl-key' }, p.name),
+      h('td', {}, p.valid ? mm(p.tirMeasured) : '–'), h('td', { class: 'b good' }, p.valid ? mm(p.tirAfter) : '–'),
+      h('td', {}, fmtNum(p.z, 0)), h('td', {}, p.valid ? mm(p.ecc) : '–'), h('td', {}, p.valid ? deg(p.offsetAngle) : '–'),
+      h('td', {}, p.valid ? mm(p.form) : '–'), h('td', {}, p.valid ? mm(p.eccAfter) : '–'), h('td', {}, p.valid ? tolBadge(p.tirAfter, st.tol) : ''),
     ));
-    tableBox.appendChild(h('table', { class: 'tbl' },
-      h('thead', {}, h('tr', {}, ['Messhöhe', 'über Auflage', 'RL vorher', 'e', 'Versatz Richtung', 'Form', 'Rest e', 'RL nachher', ''].map((x) => h('th', {}, x)))),
+    tableBox.appendChild(h('table', { class: 'tbl tbl-tube' },
+      h('thead', {}, h('tr', {}, ['Messhöhe', 'RL vorher', 'RL nachher', 'über Auflage', 'e', 'Versatz Richtung', 'Form', 'Rest e', ''].map((x, i) => h('th', { class: i === 0 ? 'tbl-key' : null }, x)))),
       h('tbody', {}, rows)));
     vizRefresh();
   }
@@ -353,7 +357,7 @@ export function tubeCalcView(root, params = {}) {
           return s3 && { title: '3D-Ansicht – Abweichungen überhöht', img: s3, w: s3.width, h: s3.height, maxH: 340 };
         }];
         list.push(async () => {
-          const wrap = axisCharts({ planes: res.planes, s: res.s, t: res.t, zTop: res.zTop, dirAngle: Math.round(res.tAbs > 0 ? res.tAngle : res.sAngle), zFmt, zTitle: 'Z [mm]' });
+          const wrap = axisCharts({ planes: res.planes, s: res.s, t: res.t, zTop: res.zTop, dirAngle: Math.round(res.tAbs > 0 ? res.tAngle : res.sAngle), zFmt, zAlign: zAlign(), zTitle: 'Z [mm]' });
           const svgs = [...wrap.querySelectorAll('svg')];
           const out = [];
           for (const [k, svg] of svgs.entries()) out.push({ ...(await svgToImage(svg)), title: k < svgs.length - 1 ? `Achsverlauf – Seitenansicht ${k + 1}` : 'Achsverlauf – Draufsicht', maxH: 260, half: true });

@@ -35,6 +35,43 @@ export function niceFactor(x) {
   return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
 }
 
+/** Wichtigkeit einer Beschriftung beim Entzerren (höher = bleibt eher an ihrem Platz) */
+function labelPriority(el) {
+  const c = el.classList;
+  if (c.contains('l3d-angle')) return 0;
+  if (c.contains('l3d-axis')) return 1;
+  if (c.contains('l3d-shim') || c.contains('l3d-neg') || c.contains('l3d-after') || c.contains('l3d-sup')) return 3;
+  return 2;
+}
+
+/**
+ * Überlappende Beschriftungen entzerren: wichtige zuerst platzieren, die übrigen nach oben/unten schieben,
+ * unwichtige (Winkel, Achsen) notfalls ausblenden. items: [{ x, y, w, h, pri }] (Mitte, Pixel).
+ * Liefert je Item den Versatz dy oder null (ausblenden).
+ */
+export function declutterLabels(items, gap = 2, bounds = null) {
+  const order = items.map((it, i) => i).sort((a, b) => items[b].pri - items[a].pri || a - b);
+  const placed = [];
+  const out = new Array(items.length).fill(0);
+  const hits = (r) => placed.some((q) => r.x1 < q.x2 + gap && r.x2 > q.x1 - gap && r.y1 < q.y2 + gap && r.y2 > q.y1 - gap);
+  const inside = (r) => !bounds || (r.x1 >= 0 && r.y1 >= 0 && r.x2 <= bounds.w && r.y2 <= bounds.h);
+  for (const i of order) {
+    const it = items[i];
+    // Kandidaten: erst senkrecht verschieben, dann auch seitlich – kleine Wege zuerst
+    const cands = [];
+    const ks = it.pri >= 3 ? [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6] : [0, 1, -1, 2, -2]; // Ebenen-Beschriftungen nicht weit weg von ihrer Höhe
+    for (const k of ks) for (const f of [0, -0.6, 0.6]) cands.push([f * it.w, k * (it.h + gap)]);
+    cands.sort((a, b) => Math.hypot(a[0], a[1] * 1.5) - Math.hypot(b[0], b[1] * 1.5));
+    let done = false;
+    for (const [dx, dy] of it.pri < 2 ? [[0, 0]] : cands) { // Winkel/Achsen nicht verschieben, nur ausblenden
+      const r = { x1: it.x + dx - it.w / 2, x2: it.x + dx + it.w / 2, y1: it.y + dy - it.h / 2, y2: it.y + dy + it.h / 2 };
+      if (!hits(r) && inside(r)) { placed.push(r); out[i] = { dx, dy }; done = true; break; }
+    }
+    if (!done) out[i] = it.pri >= 3 ? { dx: 0, dy: 0 } : null;
+  }
+  return out;
+}
+
 export function createScene3D(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -83,6 +120,30 @@ export function createScene3D(container) {
   function render() {
     renderer.render(scene, camera);
     labelRenderer.render(scene, camera);
+    declutterDom();
+  }
+
+  // Beschriftungen auf dem Bildschirm entzerren (CSS2DRenderer setzt die Position bei jedem Rendern neu)
+  function declutterDom() {
+    const els = [];
+    content.traverse((o) => { if (o.isCSS2DObject && o.element && o.element.style.display !== 'none') els.push(o.element); });
+    if (els.length < 2) return;
+    const base = labelRenderer.domElement.getBoundingClientRect();
+    els.forEach((el) => { el.style.visibility = ''; });
+    // am Rand abgeschnittene Beschriftungen zuerst nach innen ziehen, dann Überlappungen auflösen
+    const clamp = (c, size, lim) => Math.min(lim - 2 - size / 2, Math.max(2 + size / 2, c));
+    const items = els.map((el) => {
+      const r = el.getBoundingClientRect();
+      const x0 = r.left - base.left + r.width / 2, y0 = r.top - base.top + r.height / 2;
+      const x = clamp(x0, r.width, base.width), y = clamp(y0, r.height, base.height);
+      return { x, y, w: r.width, h: r.height, pri: labelPriority(el), dx: x - x0, dy0: y - y0 };
+    });
+    declutterLabels(items, 2, { w: base.width, h: base.height }).forEach((d, i) => {
+      if (d === null) { els[i].style.visibility = 'hidden'; return; }
+      const it = items[i];
+      const tx = it.dx + d.dx, ty = it.dy0 + d.dy;
+      if (tx || ty) els[i].style.transform += ` translate(${Math.round(tx)}px, ${Math.round(ty)}px)`;
+    });
   }
 
   function disposeGroup(g) {
@@ -667,15 +728,23 @@ export function createScene3D(container) {
       x.font = `600 ${fs}px Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
       x.textBaseline = 'middle';
       const v = new THREE.Vector3();
+      const lbls = [];
       content.traverse((o) => {
         if (!o.isCSS2DObject || !o.element) return;
         o.getWorldPosition(v).project(camera);
         if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;
-        const px = ((v.x + 1) / 2) * width, py = ((1 - v.y) / 2) * height;
         const t = o.element.textContent;
-        const cls = [...o.element.classList].find((c) => colors[c]) || '';
-        const angle = o.element.classList.contains('l3d-angle');
-        const w = x.measureText(t).width + fs * 0.9, hh = fs * 1.5;
+        lbls.push({ el: o.element, t, x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height, w: x.measureText(t).width + fs * 0.9, h: fs * 1.5, pri: labelPriority(o.element) });
+      });
+      lbls.forEach((lb) => { lb.x = Math.min(width - lb.w / 2 - 2, Math.max(lb.w / 2 + 2, lb.x)); lb.y = Math.min(height - lb.h / 2 - 2, Math.max(lb.h / 2 + 2, lb.y)); });
+      const shifts = declutterLabels(lbls, fs * 0.2, { w: width, h: height });
+      lbls.forEach((lb, li) => {
+        if (shifts[li] === null) return;
+        const px = lb.x + shifts[li].dx, py = lb.y + shifts[li].dy;
+        const t = lb.t;
+        const cls = [...lb.el.classList].find((c) => colors[c]) || '';
+        const angle = lb.el.classList.contains('l3d-angle');
+        const w = lb.w, hh = lb.h;
         if (!angle) {
           x.fillStyle = light ? 'rgba(255,255,255,.9)' : 'rgba(13,17,23,.82)';
           x.strokeStyle = light ? 'rgba(15,23,42,.18)' : 'rgba(255,255,255,.18)';

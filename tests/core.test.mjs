@@ -255,7 +255,7 @@ test('Momentum-Projektion und Gummiband', () => {
 });
 
 // ---- Rohr: Messtabelle Z × Winkel
-import { newTubeState, tubePlanes, newRow, generateRows, nextZ, usedHeight } from '../src/js/core/tube.js';
+import { newTubeState, tubePlanes, newRow, generateRows, nextZ, usedHeight, TUBE_EXAMPLE } from '../src/js/core/tube.js';
 import { computeRunout as runoutForTube } from '../src/js/core/runout.js';
 test('Rohr: Z-Umrechnung, Zeilen erzeugen und bekannte Achse zurückrechnen', () => {
   const st = newTubeState();
@@ -283,4 +283,29 @@ test('Rohr: Z-Umrechnung, Zeilen erzeugen und bekannte Achse zurückrechnen', ()
   generateRows(st3, 1000);
   assert.deepEqual(st3.rows.map((x) => x.z), [0, -1000, -2000, -3000, -4000, -4400]);
   assert.equal(nextZ(st3), -4800);
+});
+
+test('Rohr-Beispiel: Rest-Hinweis nennt Krümmung und schlechter werdende Messhöhen', () => {
+  const st = newTubeState();
+  st.zTop = 0; st.height = 4400;
+  st.rows = TUBE_EXAMPLE.map(([z, v]) => ({ ...newRow(z, 4), values: [...v] }));
+  const r = runoutForTube({ planes: tubePlanes(st), strategy: 'shiftTilt', criterion: 'lsq' });
+  const tip = runoutInstructions(r).find((s) => /Kontrollmessung/.test(s.title)).tip;
+  assert.match(tip, /Krümmung/);
+  assert.doesNotMatch(tip, /Formfehler/);
+  assert.match(tip, /An 5 von 16 Messhöhen/);
+});
+
+import { runoutInstructions } from '../src/js/core/instructions.js';
+import { declutterLabels } from '../src/js/viz/scene3d.js';
+test('3D-Beschriftungen: Überlappung wird aufgelöst, unwichtige ausgeblendet', () => {
+  const items = [
+    { x: 50, y: 50, w: 60, h: 16, pri: 3 },
+    { x: 55, y: 52, w: 60, h: 16, pri: 3 },
+    { x: 52, y: 50, w: 20, h: 16, pri: 0 },
+  ];
+  const out = declutterLabels(items, 2, { w: 200, h: 200 });
+  assert.deepEqual(out[0], { dx: 0, dy: 0 });
+  assert.ok(out[1] && (Math.abs(out[1].dy) >= 16 || Math.abs(out[1].dx) >= 30));
+  assert.equal(out[2], null);
 });

@@ -237,6 +237,8 @@ h1 { overflow-wrap: break-word; hyphens: auto; }
 .tbl tr.up td.big { color: var(--warn); }
 .tbl tr.down td.big { color: var(--bad); }
 .tbl tr.muted td { color: var(--muted); }
+.tbl-tube .tbl-key { position: sticky; left: 0; background: var(--card); }
+@media (max-width: 560px) { .tbl-tube th, .tbl-tube td { padding-left: 5px; padding-right: 5px; } }
 
 /* Auflagepunkte */
 .sup-wrap, .sup-result-grid { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 14px; align-items: start; margin-bottom: 12px; }
@@ -284,6 +286,7 @@ h1 { overflow-wrap: break-word; hyphens: auto; }
 .l3d-sup { color: #cbd5e1; }
 .l3d-angle { background: transparent; border: 0; color: #cbd5e1; font-size: 13px; }
 .l3d-axis { color: #cbd5e1; }
+@media (max-width: 480px) { .l3d { font-size: 10px; padding: 1px 5px; } .l3d-shim, .l3d-angle { font-size: 11px; } }
 /* Helles 3D-Schema (folgt dem Farbschema der App) */
 :root[data-theme="light"] .viz3d { background: #f3f6f9; }
 .viz3d-light .l3d { color: #1f2937; background: rgba(255, 255, 255, .88); border-color: rgba(15, 23, 42, .15); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
@@ -485,6 +488,8 @@ input.num.jaw-free { width: 110px; min-height: 40px; }
 .tube-table .tt-z input.num { min-width: 78px; font-weight: 700; color: var(--fit); }
 .tube-table td.tt-rl { font: 600 .82rem var(--mono); color: var(--muted); text-align: right; padding: 0 4px; white-space: nowrap; min-width: 48px; }
 .tube-table td.tt-rl.worst { color: var(--meas); }
+/* RL bleibt rechts sichtbar, wenn die Tabelle seitlich gewischt werden muss (schmale Handys, viele Winkel) */
+.tube-table .tt-rl { position: sticky; right: 0; z-index: 1; background: var(--card); box-shadow: -6px 0 6px -4px rgba(0, 0, 0, .45); }
 .tube-table td.tt-del .btn { min-height: 40px; }
 .tube-table td.off input.num { opacity: .55; text-decoration: line-through; border-style: dashed; border-color: rgba(239, 68, 68, .5); color: var(--muted); background: transparent; }
 .tube-table.hide-mode td.tt-v { cursor: pointer; }
@@ -497,5 +502,12 @@ input.num.jaw-free { width: 110px; min-height: 40px; }
 .row-pick { max-width: 320px; margin-bottom: 8px; }
 .field-chk { align-self: end; min-height: 46px; }
 .a-txt { font: 700 9px var(--font); fill: var(--muted); }
-@media (max-width: 560px) { .tube-table { border-spacing: 2px; } .tube-table input.num { min-width: 48px; padding: 0 3px; font-size: .85rem; } .tube-table .tt-z input.num { min-width: 54px; } }
+@media (max-width: 560px) { .tube-table { border-spacing: 2px; } .tube-table input.num { min-width: 46px; padding: 0 3px; font-size: .85rem; } .tube-table .tt-z input.num { min-width: 52px; } .tube-table td.tt-rl { min-width: 36px; padding: 0 2px 0 4px; font-size: .76rem; } }
+/* iPhone SE & Co.: 4 Winkel + RL ohne Wischen – Tabelle nutzt den Kartenrand mit, Felder etwas kompakter */
+@media (max-width: 400px) {
+  .tube-scroll { margin-left: -12px; margin-right: -12px; padding: 0 2px; }
+  .tube-table input.num { min-width: 46px; padding: 0 2px; font-size: .8rem; }
+  .tube-table .tt-z input.num { min-width: 48px; }
+  .tube-table td.tt-rl { min-width: 32px; padding: 0 1px 0 3px; font-size: .72rem; }
+}
 .tube-setup .hint { margin: 8px 0 12px; }

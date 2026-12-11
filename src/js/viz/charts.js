@@ -196,7 +196,9 @@ function axisSide(o, dirA) {
     g.appendChild(s('text', { x: X(v), y: H - B + 14, class: 'lbl' }, fmtNum(v, Math.max(0, -Math.floor(Math.log10(st))))));
   }
   const zst = niceStep(zmax / 5);
-  for (let z = 0; z <= zmax; z += zst) {
+  // zAlign: z-Wert, an dem die angezeigte Skala 0 ist (z. B. Z 0 an der Rohr-Oberkante) – Striche dann bei runden Anzeige-Werten
+  const z0 = Number.isFinite(o.zAlign) ? o.zAlign - Math.floor(o.zAlign / zst + 1e-9) * zst : 0;
+  for (let z = z0; z <= zmax + 1e-9; z += zst) {
     g.appendChild(s('line', { x1: L, x2: W - Rm, y1: Y(z), y2: Y(z) }));
     g.appendChild(s('text', { x: L - 5, y: Y(z) + 4, class: 'lbl end' }, o.zFmt ? o.zFmt(z) : fmtNum(z, 0)));
   }
@@ -222,7 +224,8 @@ function axisSide(o, dirA) {
 
 function axisTop(o) {
   const W = 280, C = W / 2, Rmax = 110;
-  const svg = s('svg', { viewBox: `0 0 ${W} ${W}`, class: 'chart axis-top' });
+  const TT = 22; // Platz für den Titel über der 90°-Beschriftung
+  const svg = s('svg', { viewBox: `0 ${-TT} ${W} ${W + TT}`, class: 'chart axis-top' });
   const planes = o.planes.filter((p) => p.valid).sort((a, b) => a.z - b.z);
   const zTop = Math.max(o.zTop, 1);
   const top = { x: o.s.x + o.t.x * zTop, y: o.s.y + o.t.y * zTop };
@@ -247,7 +250,7 @@ function axisTop(o) {
   });
   svg.appendChild(s('circle', { cx: a0.x, cy: a0.y, r: 4, class: 'fit-dot' }));
   svg.appendChild(s('circle', { cx: C, cy: C, r: 3, class: 'center' }));
-  svg.appendChild(s('text', { x: C, y: 14, class: 'title' }, 'Achsspur (Draufsicht)'));
+  svg.appendChild(s('text', { x: C, y: 14 - TT, class: 'title' }, 'Achsspur (Draufsicht)'));
   svg.appendChild(s('text', { x: 6, y: W - 6, class: 'scale-lbl' }, `Raster ${mm(st, { trim: true })} mm`));
   return svg;
 }

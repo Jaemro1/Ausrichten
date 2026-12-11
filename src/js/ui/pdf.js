@@ -280,7 +280,9 @@ export function readKpis(box) {
         accent: false,
       };
     }
-    return { l: k.querySelector('.kpi-l')?.textContent || '', v: v?.textContent || '', s: sub, accent: k.classList.contains('accent') };
+    // mehrere Teilwerte (z. B. Backen „0°: 0,368“ „90°: 0,013“) stehen am Bildschirm untereinander – im PDF mit · trennen
+    const parts = v ? [...v.querySelectorAll('.nw')].map((x) => x.textContent.trim()).filter(Boolean) : [];
+    return { l: k.querySelector('.kpi-l')?.textContent || '', v: parts.length > 1 ? parts.join('  ·  ') : v?.textContent || '', s: sub, accent: k.classList.contains('accent') };
   });
 }
 
